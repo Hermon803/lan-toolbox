@@ -1,3 +1,15 @@
 @echo off
 cd /d "%~dp0"
-".venv\Scripts\pyinstaller.exe" --noconfirm --clean --onefile --windowed --name "LanToolbox" --add-data "ui;ui" --hidden-import "pyaudiowpatch" --hidden-import "pyperclip" --hidden-import "qrcode" --hidden-import "qrcode.image.svg" --hidden-import "webview" app.py
+where cargo >nul 2>nul
+if errorlevel 1 (
+  echo [ERROR] cargo not found in PATH. Install Rust first.
+  exit /b 1
+)
+cargo build --release
+if errorlevel 1 (
+  echo [ERROR] Rust release build failed.
+  exit /b 1
+)
+if not exist dist mkdir dist
+copy /Y "target\release\LanToolbox.exe" "dist\LanToolbox.exe" >nul
+echo [OK] Built dist\LanToolbox.exe

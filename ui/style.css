@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════
-   Liquid Glass Design System — LAN Toolbox
+   Liquid Glass Design System — LAN Toolbox v2
    ═══════════════════════════════════════════════ */
 
 :root {
@@ -11,8 +11,8 @@
   --glass-border: rgba(255, 255, 255, 0.16);
   --glass-highlight: rgba(255, 255, 255, 0.28);
   --text: #f8fafc;
-  --text-soft: rgba(241, 245, 249, 0.72);
-  --muted: rgba(148, 163, 184, 0.85);
+  --text-soft: rgba(241, 245, 249, 0.78);
+  --muted: rgba(148, 163, 184, 0.88);
   --accent: #38bdf8;
   --accent-2: #a78bfa;
   --accent-3: #34d399;
@@ -136,6 +136,7 @@ html, body {
   justify-content: center;
   gap: 6px;
   white-space: nowrap;
+  text-decoration: none;
 }
 
 .btn:hover {
@@ -145,6 +146,11 @@ html, body {
 
 .btn:active {
   transform: scale(0.96);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .btn-primary {
@@ -173,6 +179,11 @@ html, body {
 .btn-sm {
   padding: 6px 12px;
   font-size: 12px;
+}
+
+.btn-xs {
+  padding: 3px 9px;
+  font-size: 11px;
 }
 
 .btn-icon {
@@ -205,7 +216,7 @@ select option {
   color: #f8fafc;
 }
 
-/* ── Status Pill ── */
+/* ── Status & Speed Pills ── */
 .pill {
   display: inline-flex;
   align-items: center;
@@ -216,6 +227,31 @@ select option {
   color: var(--text-soft);
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.14);
+  font-variant-numeric: tabular-nums;
+}
+
+.speed-pill {
+  gap: 10px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.speed-pill.active {
+  border-color: rgba(56, 189, 248, 0.48);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.speed-up {
+  color: #7dd3fc;
+  font-weight: 600;
+}
+
+.speed-down {
+  color: #6ee7b7;
+  font-weight: 600;
+}
+
+.speed-sep {
+  opacity: 0.35;
 }
 
 .dot {
@@ -259,6 +295,124 @@ select option {
   background: linear-gradient(90deg, #34d399, #38bdf8, #a78bfa);
   transition: width 0.09s linear;
   box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+}
+
+/* ── Transfer Progress Cards ── */
+.transfer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.transfer-card {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(56, 189, 248, 0.26);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.transfer-card.download {
+  border-color: rgba(52, 211, 153, 0.28);
+}
+
+.transfer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+}
+
+.transfer-name {
+  min-width: 0;
+  flex: 1;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfer-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #818cf8);
+  transition: width 0.14s linear;
+}
+
+.transfer-card.download .progress-fill {
+  background: linear-gradient(90deg, #34d399, #38bdf8);
+}
+
+/* ── Latest Clipboard Highlight Banner ── */
+.clip-banner {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(167, 139, 250, 0.14));
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.clip-banner:hover {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(167, 139, 250, 0.2));
+}
+
+.clip-banner:active {
+  transform: scale(0.985);
+}
+
+.clip-banner.flash {
+  animation: clipFlash 0.65s ease;
+}
+
+@keyframes clipFlash {
+  0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.65); }
+  100% { box-shadow: 0 0 0 12px rgba(56, 189, 248, 0); }
+}
+
+.clip-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: #bae6fd;
+  margin-bottom: 6px;
+}
+
+.clip-banner-text {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #fff;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 /* ── List Items ── */
@@ -312,6 +466,7 @@ select option {
   font-size: 11.5px;
   color: var(--muted);
   margin-top: 3px;
+  font-variant-numeric: tabular-nums;
 }
 
 .clip-text {
@@ -342,6 +497,16 @@ select option {
 .tag-phone {
   background: rgba(167, 139, 250, 0.22);
   color: #ddd6fe;
+}
+
+.disk-meta {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── Drop Zone ── */
@@ -377,7 +542,7 @@ select option {
   z-index: 99;
   padding: 10px 18px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.85);
+  background: rgba(15, 23, 42, 0.88);
   backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.2);
   color: #f8fafc;
@@ -386,6 +551,8 @@ select option {
   pointer-events: none;
   transition: opacity 0.2s ease, transform 0.2s ease;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  max-width: 90vw;
+  text-align: center;
 }
 
 .toast.show {

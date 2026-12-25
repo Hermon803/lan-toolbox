@@ -7,30 +7,35 @@ on:
     branches: [ main ]
 
 jobs:
-  test:
+  rust-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Check formatting & compile
+        run: cargo check --all-targets
+
+      - name: Run Rust unit tests
+        run: cargo test --verbose
+
+  android-build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-java@v5
         with:
-          python-version: "3.12"
+          distribution: temurin
+          java-version: "17"
 
-      - name: Install pure-Python dependencies
+      - name: Build LanToolbox.apk
+        env:
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT || '/usr/local/lib/android/sdk' }}
         run: |
-          python -m pip install --upgrade pip
-          pip install aiohttp pyperclip qrcode
-
-      - name: Syntax check
-        run: python -m py_compile app.py
-
-      - name: Run unit tests
-        run: |
-          python -c "
-          import sys, types
-          sys.modules['pyaudiowpatch'] = types.ModuleType('pyaudiowpatch')
-          import unittest
-          suite = unittest.defaultTestLoader.discover('tests')
-          result = unittest.TextTestRunner(verbosity=2).run(suite)
-          sys.exit(0 if result.wasSuccessful() else 1)
-          "
+          SDKMANAGER=$(command -v sdkmanager || ls /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          chmod +x android/build.sh
+          bash android/build.sh "$PWD/android" "$PWD/LanToolbox.apk"

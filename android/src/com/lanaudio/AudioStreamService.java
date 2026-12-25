@@ -138,7 +138,7 @@ public class AudioStreamService extends Service {
         );
 
         return new Notification.Builder(this, CHANNEL_ID)
-                .setContentTitle("LAN 音频接收")
+                .setContentTitle("LAN 工具箱 · 音频接收")
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
                 .setContentIntent(openPi)

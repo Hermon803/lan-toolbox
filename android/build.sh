@@ -2,8 +2,8 @@
 set -euo pipefail
 
 PROJECT_DIR="${1:-/workspace}"
-OUT_APK="${2:-/workspace/LanAudio.apk}"
-BUILD_DIR="/tmp/lan_audio_build"
+OUT_APK="${2:-/workspace/LanToolbox.apk}"
+BUILD_DIR="/tmp/lan_toolbox_build"
 ANDROID_JAR="${ANDROID_SDK_ROOT}/platforms/android-34/android.jar"
 BUILD_TOOLS="${ANDROID_SDK_ROOT}/build-tools/34.0.0"
 KEYSTORE="${PROJECT_DIR}/debug.keystore"
@@ -53,7 +53,7 @@ if [ ! -f "${KEYSTORE}" ]; then
     -keyalg RSA \
     -keysize 2048 \
     -validity 10000 \
-    -dname "CN=LanAudio,O=Local,C=CN" >/dev/null 2>&1
+    -dname "CN=LanToolbox,O=Local,C=CN" >/dev/null 2>&1
 fi
 
 "${BUILD_TOOLS}/apksigner" sign \

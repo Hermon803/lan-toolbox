@@ -10,7 +10,7 @@
     .shell {
       position: relative;
       z-index: 1;
-      max-width: 1120px;
+      max-width: 1140px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
@@ -20,7 +20,9 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 14px;
       padding: 14px 22px;
+      flex-wrap: wrap;
     }
     .brand {
       display: flex;
@@ -40,11 +42,11 @@
     }
     .brand h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: 0.2px; }
     .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
-    .pills { display: flex; gap: 10px; flex-wrap: wrap; }
+    .pills { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
     .grid {
       display: grid;
-      grid-template-columns: 340px 1fr;
+      grid-template-columns: 350px 1fr;
       gap: 18px;
       align-items: start;
     }
@@ -54,6 +56,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
       margin-bottom: 14px;
     }
     .card-title { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
@@ -100,16 +103,19 @@
     .clip-form { display: flex; gap: 10px; margin-bottom: 14px; }
     .clip-form textarea { min-height: 68px; resize: vertical; }
     .clip-list { max-height: 210px; }
+    .file-list { max-height: 240px; margin-top: 12px; }
 
-    .file-list { max-height: 230px; margin-top: 12px; }
-    .upload-progress {
+    .transfer-section-hint {
+      font-size: 11.5px;
+      color: var(--muted);
       margin-top: 8px;
-      font-size: 12px;
-      color: #7dd3fc;
-      min-height: 16px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-variant-numeric: tabular-nums;
     }
 
-    @media (max-width: 860px) {
+    @media (max-width: 880px) {
       .grid { grid-template-columns: 1fr; }
     }
   </style>
@@ -127,13 +133,18 @@
         <div class="logo">✦</div>
         <div>
           <h1>LAN Toolbox</h1>
-          <p id="hostSubtitle">局域网极速工具箱 · 剪贴板 / 文件 / 音频</p>
+          <p id="hostSubtitle">局域网极速工具箱 · Rust 原生引擎</p>
         </div>
       </div>
       <div class="pills">
+        <div class="pill speed-pill" id="globalSpeedPill" title="全局实时传输速率（服务端统计：↑ 上传写入 · ↓ 下载发出）">
+          <span class="speed-up" id="globalUpSpeed">↑ 0 B/s</span>
+          <span class="speed-sep">|</span>
+          <span class="speed-down" id="globalDownSpeed">↓ 0 B/s</span>
+        </div>
         <div class="pill"><span class="dot ok" id="wsDot"></span><span id="wsText">服务运行中</span></div>
         <div class="pill">App 端口 <strong id="tcpPortText">8081</strong></div>
-        <button class="btn btn-sm" id="updateBtn">v1.0.0 · 检查更新</button>
+        <button class="btn btn-sm" id="updateBtn">v2.0.0 · 检查更新</button>
       </div>
     </header>
 
@@ -149,8 +160,12 @@
             <div class="qr-box" id="qrBox"></div>
             <div class="qr-info">
               <div class="url-chip" id="mobileUrlText">加载中...</div>
-              <div class="ip-list" id="ipListText">手机扫码或浏览器打开即可使用，无需安装。</div>
+              <div class="ip-list" id="ipListText">扫码使用网页端，或安装 <strong>LanToolbox.apk</strong> 解锁后台音频与自动剪贴板。</div>
             </div>
+          </div>
+          <div class="disk-meta">
+            <span>共享目录剩余空间</span>
+            <span id="diskFreeText">--</span>
           </div>
         </section>
 
@@ -175,15 +190,15 @@
       <div class="col">
         <section class="glass card">
           <div class="card-head">
-            <div class="card-title">📋 共享剪贴板（双向实时同步）</div>
+            <div class="card-title">📋 共享剪贴板（毫秒级双向同步）</div>
             <button class="btn btn-sm btn-danger" id="clearClipBtn">清空</button>
           </div>
           <div class="clip-form">
-            <textarea id="clipInput" placeholder="在此输入或粘贴文字，按发送后自动写入系统剪贴板并实时推送到手机..."></textarea>
+            <textarea id="clipInput" placeholder="在此输入或粘贴文字，发送后立即写入系统剪贴板并推送到手机（电脑其他地方 Ctrl+C 也会自动捕获）..."></textarea>
             <button class="btn btn-primary" id="sendClipBtn" style="align-self:stretch;min-width:86px;">发送</button>
           </div>
           <div class="list clip-list" id="clipList">
-            <div class="empty">在电脑任意位置按 Ctrl+C，或从手机发送文字，这里会实时出现。</div>
+            <div class="empty">在电脑任意位置按 Ctrl+C，或从手机发送文字，这里会瞬时出现。</div>
           </div>
         </section>
 
@@ -198,9 +213,12 @@
           <input type="file" id="fileInput" multiple hidden />
           <div class="dropzone" id="dropzone">
             <div style="font-size:14px;font-weight:500;">拖拽文件到这里分享给手机</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:4px;">或点击选择文件 · 支持最大 2GB · 手机上传的文件也会出现在这里</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px;">不限单文件大小（仅受磁盘剩余空间限制）· 自动逐文件显示进度与速率</div>
           </div>
-          <div class="upload-progress" id="uploadProgress"></div>
+
+          <div class="transfer-list" id="localTransfers"></div>
+          <div class="transfer-list" id="remoteTransfers"></div>
+
           <div class="list file-list" id="fileList">
             <div class="empty">暂无共享文件</div>
           </div>
@@ -218,14 +236,29 @@
       toastEl.textContent = msg;
       toastEl.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
     }
 
     function fmtSize(bytes) {
+      if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
       if (bytes < 1024) return bytes + ' B';
-      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-      if (bytes < 1024 * 1024 * 1024) return (bytes / 1048576).toFixed(1) + ' MB';
+      if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+      if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + ' MB';
       return (bytes / 1073741824).toFixed(2) + ' GB';
+    }
+
+    function fmtSpeed(bps) {
+      return fmtSize(Math.max(0, Math.round(bps || 0))) + '/s';
+    }
+
+    function fmtEta(remainBytes, bps) {
+      if (!bps || bps < 1024 || remainBytes <= 0) return '--';
+      const sec = Math.ceil(remainBytes / bps);
+      if (sec < 60) return `${sec}s`;
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      if (m < 60) return `${m}m${s}s`;
+      return `${Math.floor(m / 60)}h${m % 60}m`;
     }
 
     function fmtTime(ts) {
@@ -239,6 +272,8 @@
 
     let mobileUrl = '';
     let audioEnabled = true;
+    let clipboardCache = [];
+    const localUploads = new Map(); // id -> { name, loaded, total, speed, xhr }
 
     async function copyText(text) {
       try {
@@ -247,6 +282,8 @@
       } catch {
         const ta = document.createElement('textarea');
         ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
         document.body.appendChild(ta);
         ta.select();
         document.execCommand('copy');
@@ -271,6 +308,75 @@
       document.getElementById('audioErrText').textContent = a.error || '';
     }
 
+    function updateTransferStats(msg) {
+      const up = msg.uploadBps || 0;
+      const down = msg.downloadBps || 0;
+      document.getElementById('globalUpSpeed').textContent = `↑ ${fmtSpeed(up)}`;
+      document.getElementById('globalDownSpeed').textContent = `↓ ${fmtSpeed(down)}`;
+      const pill = document.getElementById('globalSpeedPill');
+      pill.classList.toggle('active', up > 0 || down > 0);
+
+      // 展示非本页 XHR 上传的其他活跃传输（如手机上传、任意端下载）
+      const active = (msg.activeTransfers || []).filter(t => !localUploads.has(t.id));
+      const box = document.getElementById('remoteTransfers');
+      if (!active.length) {
+        box.innerHTML = '';
+        return;
+      }
+      box.innerHTML = active.map(t => {
+        const isDown = t.direction === 'download';
+        const pct = t.total > 0 ? Math.min(100, (t.transferred / t.total) * 100) : 0;
+        const sizeLabel = t.total > 0 ? `${fmtSize(t.transferred)} / ${fmtSize(t.total)} (${pct.toFixed(1)}%)` : fmtSize(t.transferred);
+        return `
+          <div class="transfer-card ${isDown ? 'download' : ''}">
+            <div class="transfer-head">
+              <span class="tag ${isDown ? 'tag-pc' : 'tag-phone'}" style="margin-right:0;">${isDown ? '↓ 下载中' : '↑ 接收中'}</span>
+              <div class="transfer-name" title="${esc(t.name)}">${esc(t.name)}</div>
+              <span style="color:${isDown ? '#6ee7b7' : '#7dd3fc'};font-weight:600;font-variant-numeric:tabular-nums;">${fmtSpeed(t.bps)}</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:${t.total > 0 ? pct.toFixed(1) : 100}%;"></div></div>
+            <div class="transfer-meta">
+              <span>${sizeLabel}</span>
+              <span>剩余 ${fmtEta(t.total - t.transferred, t.bps)}</span>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderLocalUploads() {
+      const box = document.getElementById('localTransfers');
+      if (!localUploads.size) {
+        box.innerHTML = '';
+        return;
+      }
+      const html = [];
+      for (const [id, u] of localUploads.entries()) {
+        const pct = u.total > 0 ? Math.min(100, (u.loaded / u.total) * 100) : 0;
+        html.push(`
+          <div class="transfer-card">
+            <div class="transfer-head">
+              <span class="tag tag-pc" style="margin-right:0;">↑ 上传</span>
+              <div class="transfer-name" title="${esc(u.name)}">${esc(u.name)}</div>
+              <span style="color:#7dd3fc;font-weight:600;font-variant-numeric:tabular-nums;">${fmtSpeed(u.speed)}</span>
+              <button class="btn btn-xs btn-danger" data-cancel-upload="${esc(id)}">取消</button>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct.toFixed(1)}%;"></div></div>
+            <div class="transfer-meta">
+              <span>${fmtSize(u.loaded)} / ${fmtSize(u.total)} (${pct.toFixed(1)}%)</span>
+              <span>剩余 ${fmtEta(u.total - u.loaded, u.speed)}</span>
+            </div>
+          </div>`);
+      }
+      box.innerHTML = html.join('');
+    }
+
+    document.getElementById('localTransfers').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-cancel-upload]');
+      if (!btn) return;
+      const u = localUploads.get(btn.dataset.cancelUpload);
+      if (u && u.xhr) u.xhr.abort();
+    });
+
     async function loadInfo(selectedIp = '') {
       const url = selectedIp ? `/api/info?ip=${encodeURIComponent(selectedIp)}` : '/api/info';
       const res = await fetch(url);
@@ -279,15 +385,19 @@
       if (data.version) {
         document.getElementById('updateBtn').textContent = `v${data.version} · 检查更新`;
       }
-      document.getElementById('hostSubtitle').textContent = `主机 ${data.hostname} · 局域网极速工具箱`;
+      const engineLabel = data.engine === 'rust' ? 'Rust 原生引擎' : '极速局域网引擎';
+      document.getElementById('hostSubtitle').textContent = `主机 ${data.hostname} · ${engineLabel}`;
       document.getElementById('mobileUrlText').textContent = data.mobileUrl;
       document.getElementById('tcpPortText').textContent = data.tcpPort;
       document.getElementById('qrBox').innerHTML = data.qrSvg;
+      if (typeof data.diskFreeBytes === 'number' && data.diskFreeBytes > 0) {
+        document.getElementById('diskFreeText').textContent = fmtSize(data.diskFreeBytes);
+      }
 
       const ipWrap = document.getElementById('ipListText');
       ipWrap.innerHTML = (data.ips || []).map(ip => {
         const active = ip === data.primaryIp;
-        return `<span onclick="loadInfo('${ip}')" style="display:inline-block;margin:3px 4px 0 0;padding:2px 7px;border-radius:999px;cursor:pointer;border:1px solid ${active?'rgba(56,189,248,.65)':'rgba(255,255,255,.15)'};background:${active?'rgba(56,189,248,.22)':'rgba(255,255,255,.06)'};color:${active?'#e0f2fe':'var(--muted)'};">${ip}</span>`;
+        return `<span data-ip="${esc(ip)}" style="display:inline-block;margin:3px 4px 0 0;padding:2px 7px;border-radius:999px;cursor:pointer;border:1px solid ${active?'rgba(56,189,248,.65)':'rgba(255,255,255,.15)'};background:${active?'rgba(56,189,248,.22)':'rgba(255,255,255,.06)'};color:${active?'#e0f2fe':'var(--muted)'};">${esc(ip)}</span>`;
       }).join('');
 
       const sel = document.getElementById('deviceSelect');
@@ -302,28 +412,43 @@
       updateAudioUI(data.audio);
     }
 
-    function renderClipItem(item) {
-      const tagClass = item.source === 'pc' ? 'tag-pc' : 'tag-phone';
-      const tagName = item.source === 'pc' ? '电脑' : '手机';
-      return `
-        <div class="item">
-          <div class="item-main">
-            <div class="clip-text">${esc(item.text)}</div>
-            <div class="item-sub"><span class="tag ${tagClass}">${tagName}</span>${fmtTime(item.created_at)}</div>
-          </div>
-          <button class="btn btn-sm" onclick='copyText(${JSON.stringify(item.text)})'>复制</button>
-        </div>`;
+    document.getElementById('ipListText').addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-ip]');
+      if (chip) loadInfo(chip.dataset.ip);
+    });
+
+    function renderClipList(items) {
+      clipboardCache = items || [];
+      const box = document.getElementById('clipList');
+      if (!clipboardCache.length) {
+        box.innerHTML = '<div class="empty">在电脑任意位置按 Ctrl+C，或从手机发送文字，这里会瞬时出现。</div>';
+        return;
+      }
+      box.innerHTML = clipboardCache.map((item, idx) => {
+        const tagClass = item.source === 'pc' ? 'tag-pc' : 'tag-phone';
+        const tagName = item.source === 'pc' ? '电脑' : '手机';
+        return `
+          <div class="item">
+            <div class="item-main">
+              <div class="clip-text">${esc(item.text)}</div>
+              <div class="item-sub"><span class="tag ${tagClass}">${tagName}</span>${fmtTime(item.created_at)}</div>
+            </div>
+            <button class="btn btn-sm" data-copy-idx="${idx}">复制</button>
+          </div>`;
+      }).join('');
     }
+
+    document.getElementById('clipList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-copy-idx]');
+      if (!btn) return;
+      const item = clipboardCache[Number(btn.dataset.copyIdx)];
+      if (item) copyText(item.text);
+    });
 
     async function loadClipboard() {
       const res = await fetch('/api/clipboard');
       const data = await res.json();
-      const box = document.getElementById('clipList');
-      if (!data.items || !data.items.length) {
-        box.innerHTML = '<div class="empty">在电脑任意位置按 Ctrl+C，或从手机发送文字，这里会实时出现。</div>';
-        return;
-      }
-      box.innerHTML = data.items.map(renderClipItem).join('');
+      renderClipList(data.items);
     }
 
     async function loadFiles() {
@@ -343,31 +468,84 @@
               <div class="item-title" title="${esc(f.name)}">${esc(f.name)}</div>
               <div class="item-sub"><span class="tag ${tagClass}">${tagName}</span>${fmtSize(f.size)} · ${fmtTime(f.created_at)}</div>
             </div>
-            <a class="btn btn-sm" href="/api/files/download/${f.id}" download>下载</a>
-            <button class="btn btn-sm btn-danger" onclick="delFile('${f.id}')">删</button>
+            <a class="btn btn-sm" href="/api/files/download/${encodeURIComponent(f.id)}" download>下载</a>
+            <button class="btn btn-sm btn-danger" data-del-id="${esc(f.id)}">删</button>
           </div>`;
       }).join('');
     }
 
-    async function delFile(id) {
-      await fetch('/api/files/' + id, { method: 'DELETE' });
+    document.getElementById('fileList').addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-del-id]');
+      if (!btn) return;
+      await fetch('/api/files/' + encodeURIComponent(btn.dataset.delId), { method: 'DELETE' });
       toast('已删除');
+    });
+
+    function uploadSingleFile(file) {
+      return new Promise((resolve) => {
+        const uploadId = `pc-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const state = { name: file.name, loaded: 0, total: file.size, speed: 0, xhr: null };
+        localUploads.set(uploadId, state);
+        renderLocalUploads();
+
+        const xhr = new XMLHttpRequest();
+        state.xhr = xhr;
+        let lastLoaded = 0;
+        let lastTime = performance.now();
+
+        xhr.upload.onprogress = (ev) => {
+          if (!ev.lengthComputable) return;
+          const now = performance.now();
+          const dt = (now - lastTime) / 1000;
+          state.loaded = ev.loaded;
+          state.total = ev.total;
+          if (dt >= 0.2) {
+            const inst = (ev.loaded - lastLoaded) / dt;
+            state.speed = state.speed > 0 ? state.speed * 0.65 + inst * 0.35 : inst;
+            lastLoaded = ev.loaded;
+            lastTime = now;
+            renderLocalUploads();
+          }
+        };
+
+        const done = () => {
+          localUploads.delete(uploadId);
+          renderLocalUploads();
+          resolve();
+        };
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            toast(`已分享：${file.name}`);
+          } else {
+            let msg = `上传失败 (${xhr.status})`;
+            try {
+              const body = JSON.parse(xhr.responseText);
+              if (body && body.error) msg = body.error;
+            } catch {}
+            toast(msg);
+          }
+          done();
+        };
+        xhr.onerror = () => { toast(`网络错误：${file.name}`); done(); };
+        xhr.onabort = () => { toast(`已取消：${file.name}`); done(); };
+
+        const fd = new FormData();
+        fd.append('file', file);
+        const q = new URLSearchParams({ source: 'pc', uploadId, totalSize: String(file.size) });
+        xhr.open('POST', `/api/files/upload?${q.toString()}`);
+        xhr.send(fd);
+      });
     }
 
     async function uploadFiles(fileList) {
       if (!fileList || !fileList.length) return;
-      const fd = new FormData();
-      for (const f of fileList) fd.append('file', f);
-      const prog = document.getElementById('uploadProgress');
-      prog.textContent = `正在上传 ${fileList.length} 个文件...`;
-      const res = await fetch('/api/files/upload?source=pc', { method: 'POST', body: fd });
-      if (res.ok) {
-        prog.textContent = '';
-        toast('文件已加入共享列表');
-        loadFiles();
-      } else {
-        prog.textContent = '上传失败';
+      const arr = Array.from(fileList);
+      for (const file of arr) {
+        await uploadSingleFile(file);
       }
+      loadFiles();
+      loadInfo();
     }
 
     // Events
@@ -465,8 +643,9 @@
         try {
           const msg = JSON.parse(ev.data);
           if (msg.type === 'audio_status') updateAudioUI(msg.audio);
+          else if (msg.type === 'transfer_stats') updateTransferStats(msg);
           else if (msg.type === 'clipboard' || msg.type === 'clipboard_cleared') loadClipboard();
-          else if (msg.type === 'files_updated') loadFiles();
+          else if (msg.type === 'files_updated') { loadFiles(); loadInfo(); }
         } catch {}
       };
       ws.onclose = () => {

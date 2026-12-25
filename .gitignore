@@ -1,11 +1,13 @@
-# Python
+# Rust build artifacts
+target/
+Cargo.lock
+
+# Python legacy artifacts (if any remain locally)
 __pycache__/
 *.py[cod]
 .venv/
 venv/
 *.egg-info/
-
-# PyInstaller build artifacts
 build/
 dist/
 *.spec
@@ -14,9 +16,11 @@ dist/
 SharedFiles/
 _lan_toolbox_update.bat
 *.exe.new
+*.part
 
 # Android build artifacts & local signing keys
 android/*.apk
+android/*.apk.idsig
 android/debug.keystore
 *.keystore
 *.jks
