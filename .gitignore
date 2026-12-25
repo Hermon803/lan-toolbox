@@ -28,8 +28,9 @@ android/debug.keystore
 *.keystore
 *.jks
 
-# OS / Editor
+# OS / Editor / Local AI assistant instructions
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+AGENTS.md
