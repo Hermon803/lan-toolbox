@@ -1,0 +1,5 @@
+aiohttp>=3.10
+pyaudiowpatch>=0.2.12
+pyperclip>=1.9
+qrcode>=8.0
+pywebview>=5.0

@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# PyInstaller build artifacts
+build/
+dist/
+*.spec
+
+# Runtime user data
+SharedFiles/
+_lan_toolbox_update.bat
+*.exe.new
+
+# Android build artifacts & local signing keys
+android/*.apk
+android/debug.keystore
+*.keystore
+*.jks
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pure-Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install aiohttp pyperclip qrcode
+
+      - name: Syntax check
+        run: python -m py_compile app.py
+
+      - name: Run unit tests
+        run: |
+          python -c "
+          import sys, types
+          sys.modules['pyaudiowpatch'] = types.ModuleType('pyaudiowpatch')
+          import unittest
+          suite = unittest.defaultTestLoader.discover('tests')
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          sys.exit(0 if result.wasSuccessful() else 1)
+          "

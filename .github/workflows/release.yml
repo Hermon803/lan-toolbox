@@ -1,0 +1,90 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build LanToolbox.exe
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed --name "LanToolbox" `
+            --add-data "ui;ui" `
+            --hidden-import "pyaudiowpatch" `
+            --hidden-import "pyperclip" `
+            --hidden-import "qrcode" `
+            --hidden-import "qrcode.image.svg" `
+            --hidden-import "webview" `
+            app.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LanToolbox-exe
+          path: dist/LanToolbox.exe
+
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK 34 packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Build LanAudio.apk
+        run: |
+          chmod +x android/build.sh
+          bash android/build.sh "$PWD/android" "$PWD/LanAudio.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LanAudio-apk
+          path: LanAudio.apk
+
+  release:
+    needs: [build-windows, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: LanToolbox-exe
+          path: release-assets
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: LanAudio-apk
+          path: release-assets
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-assets/LanToolbox.exe
+            release-assets/LanAudio.apk

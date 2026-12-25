@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LAN Toolbox</title>
+  <link rel="stylesheet" href="/ui/style.css" />
+  <style>
+    body { padding: 16px 14px 96px; }
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 480px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+    }
+    .header h1 { margin: 0; font-size: 17px; font-weight: 650; }
+    .card { padding: 18px; }
+    .panel { display: none; }
+    .panel.active { display: block; animation: fadeIn 0.22s ease; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .card-title { font-size: 15px; font-weight: 600; margin-bottom: 12px; display:flex; align-items:center; justify-content:space-between; }
+    .list { max-height: 52vh; margin-top: 12px; }
+
+    /* Floating Liquid Glass Dock */
+    .dock {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: calc(100% - 32px);
+      max-width: 400px;
+      padding: 6px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      border-radius: 999px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-soft);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 10px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.32), rgba(167, 139, 250, 0.30));
+      color: #fff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    }
+
+    .audio-btn {
+      width: 100%;
+      height: 56px;
+      font-size: 16px;
+      margin-top: 8px;
+    }
+    .vol-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin: 18px 0 6px;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="aurora">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+  </div>
+
+  <div class="app">
+    <header class="glass header">
+      <h1>✦ LAN Toolbox</h1>
+      <div class="pill"><span class="dot ok" id="wsDot"></span><span id="wsText">已连接</span></div>
+    </header>
+
+    <!-- 剪贴板 -->
+    <section class="glass card panel active" id="panel-clip">
+      <div class="card-title">
+        <span>📋 共享剪贴板</span>
+        <button class="btn btn-sm" id="refreshClipBtn">刷新</button>
+      </div>
+      <textarea id="clipInput" rows="3" placeholder="输入或粘贴文字，发送到电脑后会自动写入电脑剪贴板..."></textarea>
+      <button class="btn btn-primary" id="sendClipBtn" style="width:100%;margin-top:10px;">发送到电脑剪贴板</button>
+      <div class="list" id="clipList"><div class="empty">暂无剪贴板记录</div></div>
+    </section>
+
+    <!-- 文件 -->
+    <section class="glass card panel" id="panel-file">
+      <div class="card-title">
+        <span>📁 文件互传</span>
+        <button class="btn btn-sm" id="refreshFileBtn">刷新</button>
+      </div>
+      <input type="file" id="fileInput" multiple hidden />
+      <div class="dropzone" id="uploadBtn">
+        <div style="font-size:14px;font-weight:500;">点击上传文件到电脑</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px;">支持图片、视频、文档（最大 2GB）</div>
+      </div>
+      <div id="uploadState" style="font-size:12px;color:#7dd3fc;margin-top:8px;min-height:14px;"></div>
+      <div class="list" id="fileList"><div class="empty">暂无共享文件</div></div>
+    </section>
+
+    <!-- 音频 -->
+    <section class="glass card panel" id="panel-audio">
+      <div class="card-title">
+        <span>🎧 电脑音频收听</span>
+        <span class="pill" id="audioStatePill">未播放</span>
+      </div>
+      <button class="btn btn-primary audio-btn" id="audioToggleBtn">开始收听</button>
+      <div class="vol-row"><span>本地音量</span><span id="volVal">100%</span></div>
+      <input type="range" id="volRange" min="0" max="150" value="100" />
+      <div style="margin-top:16px;font-size:12px;line-height:1.55;color:var(--muted);">
+        提示：手机浏览器切后台可能会暂停音频；需要锁屏/后台稳定收听，请使用 <strong>LanAudio.apk</strong> 连接端口 <strong>8081</strong>。
+      </div>
+    </section>
+  </div>
+
+  <nav class="glass dock">
+    <button class="tab-btn active" data-tab="clip">剪贴板</button>
+    <button class="tab-btn" data-tab="file">文件</button>
+    <button class="tab-btn" data-tab="audio">音频</button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const toastEl = document.getElementById('toast');
+    let toastTimer;
+    function toast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function fmtSize(b) {
+      if (b < 1024) return b + ' B';
+      if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+      if (b < 1073741824) return (b / 1048576).toFixed(1) + ' MB';
+      return (b / 1073741824).toFixed(2) + ' GB';
+    }
+    async function copyText(t) {
+      try {
+        await navigator.clipboard.writeText(t);
+        toast('已复制');
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = t;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        toast('已复制');
+      }
+    }
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+      };
+    });
+
+    // Clipboard
+    async function loadClipboard() {
+      const res = await fetch('/api/clipboard');
+      const data = await res.json();
+      const box = document.getElementById('clipList');
+      if (!data.items || !data.items.length) {
+        box.innerHTML = '<div class="empty">暂无剪贴板记录</div>';
+        return;
+      }
+      box.innerHTML = data.items.map(i => `
+        <div class="item">
+          <div class="item-main">
+            <div class="clip-text">${esc(i.text)}</div>
+            <div class="item-sub"><span class="tag ${i.source==='pc'?'tag-pc':'tag-phone'}">${i.source==='pc'?'电脑':'手机'}</span></div>
+          </div>
+          <button class="btn btn-sm" onclick='copyText(${JSON.stringify(i.text)})'>复制</button>
+        </div>`).join('');
+    }
+    document.getElementById('refreshClipBtn').onclick = loadClipboard;
+    document.getElementById('sendClipBtn').onclick = async () => {
+      const el = document.getElementById('clipInput');
+      const text = el.value.trim();
+      if (!text) return;
+      await fetch('/api/clipboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, source: 'phone' }),
+      });
+      el.value = '';
+      toast('已发送到电脑剪贴板');
+      loadClipboard();
+    };
+
+    // Files
+    async function loadFiles() {
+      const res = await fetch('/api/files');
+      const data = await res.json();
+      const box = document.getElementById('fileList');
+      if (!data.files || !data.files.length) {
+        box.innerHTML = '<div class="empty">暂无共享文件</div>';
+        return;
+      }
+      box.innerHTML = data.files.map(f => `
+        <div class="item">
+          <div class="item-main">
+            <div class="item-title">${esc(f.name)}</div>
+            <div class="item-sub"><span class="tag ${f.source==='pc'?'tag-pc':'tag-phone'}">${f.source==='pc'?'电脑':'手机'}</span>${fmtSize(f.size)}</div>
+          </div>
+          <a class="btn btn-sm btn-primary" href="/api/files/download/${f.id}" download>下载</a>
+        </div>`).join('');
+    }
+    document.getElementById('refreshFileBtn').onclick = loadFiles;
+    const fileInput = document.getElementById('fileInput');
+    document.getElementById('uploadBtn').onclick = () => fileInput.click();
+    fileInput.onchange = async () => {
+      if (!fileInput.files.length) return;
+      const st = document.getElementById('uploadState');
+      st.textContent = `正在上传 ${fileInput.files.length} 个文件...`;
+      const fd = new FormData();
+      for (const f of fileInput.files) fd.append('file', f);
+      const res = await fetch('/api/files/upload?source=phone', { method: 'POST', body: fd });
+      fileInput.value = '';
+      if (res.ok) {
+        st.textContent = '';
+        toast('上传成功');
+        loadFiles();
+      } else {
+        st.textContent = '上传失败';
+      }
+    };
+
+    // Web Audio
+    let isAudio = false, audioWs = null, audioCtx = null, gainNode = null;
+    let nextTime = 0, sampleRate = 48000, channels = 2;
+    const audioBtn = document.getElementById('audioToggleBtn');
+    const audioPill = document.getElementById('audioStatePill');
+    const volRange = document.getElementById('volRange');
+    volRange.oninput = () => {
+      document.getElementById('volVal').textContent = volRange.value + '%';
+      if (gainNode) gainNode.gain.value = Number(volRange.value) / 100;
+    };
+    function startAudio() {
+      isAudio = true;
+      audioBtn.textContent = '停止收听';
+      audioBtn.className = 'btn btn-danger audio-btn';
+      audioPill.textContent = '播放中';
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx({ latencyHint: 'interactive' });
+        gainNode = audioCtx.createGain();
+        gainNode.gain.value = Number(volRange.value) / 100;
+        gainNode.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      audioWs = new WebSocket(`${proto}//${location.host}/ws/audio`);
+      audioWs.binaryType = 'arraybuffer';
+      audioWs.onmessage = (ev) => {
+        if (typeof ev.data === 'string') {
+          try {
+            const cfg = JSON.parse(ev.data);
+            sampleRate = cfg.sampleRate || 48000;
+            channels = cfg.channels || 2;
+          } catch {}
+          return;
+        }
+        const int16 = new Int16Array(ev.data);
+        const frames = Math.floor(int16.length / channels);
+        if (frames <= 0) return;
+        const buf = audioCtx.createBuffer(channels, frames, sampleRate);
+        for (let ch = 0; ch < channels; ch++) {
+          const out = buf.getChannelData(ch);
+          for (let i = 0; i < frames; i++) out[i] = int16[i * channels + ch] / 32768.0;
+        }
+        const now = audioCtx.currentTime;
+        if (nextTime - now < 0.005 || nextTime - now > 0.30) nextTime = now + 0.12;
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        src.connect(gainNode);
+        src.start(nextTime);
+        nextTime += buf.duration;
+      };
+      audioWs.onclose = () => { if (isAudio) stopAudio(); };
+    }
+    function stopAudio() {
+      isAudio = false;
+      if (audioWs) { audioWs.close(); audioWs = null; }
+      nextTime = 0;
+      audioBtn.textContent = '开始收听';
+      audioBtn.className = 'btn btn-primary audio-btn';
+      audioPill.textContent = '未播放';
+    }
+    audioBtn.onclick = () => isAudio ? stopAudio() : startAudio();
+
+    // Realtime WS
+    function connectWS() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${location.host}/ws`);
+      const dot = document.getElementById('wsDot');
+      const txt = document.getElementById('wsText');
+      ws.onopen = () => { dot.className = 'dot ok'; txt.textContent = '已连接'; };
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'clipboard' || msg.type === 'clipboard_cleared') loadClipboard();
+          else if (msg.type === 'files_updated') loadFiles();
+        } catch {}
+      };
+      ws.onclose = () => {
+        dot.className = 'dot warn';
+        txt.textContent = '重连中';
+        setTimeout(connectWS, 1500);
+      };
+    }
+
+    loadClipboard();
+    loadFiles();
+    connectWS();
+  </script>
+</body>
+</html>
