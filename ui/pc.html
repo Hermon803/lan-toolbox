@@ -4,216 +4,483 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LAN Toolbox · 局域网工具箱</title>
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="shortcut icon" href="/favicon.ico" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('lan-toolbox-theme');
+        var theme = saved === 'light' || saved === 'dark'
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="/ui/style.css" />
   <style>
-    body { padding: 22px; }
+    body { padding: 20px; }
     .shell {
-      position: relative;
-      z-index: 1;
-      max-width: 1140px;
+      max-width: 1180px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
     }
+
+    /* ── Topbar ── */
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 14px;
-      padding: 14px 22px;
+      padding: 12px 18px;
       flex-wrap: wrap;
     }
     .brand {
       display: flex;
       align-items: center;
       gap: 12px;
+      min-width: 0;
     }
-    .logo {
+    .logo-img {
       width: 38px;
       height: 38px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #38bdf8, #818cf8, #34d399);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 19px;
-      box-shadow: 0 8px 22px rgba(56, 189, 248, 0.35);
+      border-radius: 10px;
+      display: block;
+      flex-shrink: 0;
+      object-fit: cover;
+      box-shadow: var(--md-elev-1);
     }
-    .brand h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: 0.2px; }
-    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
-    .pills { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      line-height: 1.25;
+      color: var(--md-on-surface);
+    }
+    .brand p {
+      margin: 1px 0 0;
+      font-size: 12px;
+      color: var(--md-on-surface-variant);
+    }
+    .topbar-right {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
 
+    /* ── Main Layout ── */
     .grid {
       display: grid;
-      grid-template-columns: 350px 1fr;
-      gap: 18px;
+      grid-template-columns: 356px minmax(0, 1fr);
+      gap: 16px;
       align-items: start;
     }
-    .col { display: flex; flex-direction: column; gap: 18px; }
-    .card { padding: 20px; }
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+    .card {
+      padding: 18px 20px;
+    }
     .card-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       margin-bottom: 14px;
+      flex-wrap: wrap;
     }
-    .card-title { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .card-title {
+      font-size: 15.5px;
+      font-weight: 600;
+      color: var(--md-on-surface);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      letter-spacing: -0.01em;
+    }
+    .card-title .icon {
+      color: var(--md-primary);
+    }
+    .head-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
 
+    /* ── QR Connect ── */
     .qr-wrap {
       display: flex;
-      gap: 16px;
+      gap: 14px;
       align-items: center;
     }
     .qr-box {
-      width: 118px;
-      height: 118px;
+      width: 104px;
+      height: 104px;
       flex-shrink: 0;
-      padding: 8px;
-      border-radius: 18px;
-      background: rgba(255, 255, 255, 0.94);
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      padding: 7px;
+      border-radius: 16px;
+      background: #FFFFFF;
+      border: 1px solid #E1E3E1;
       display: flex;
       align-items: center;
       justify-content: center;
     }
-    .qr-box svg { width: 100%; height: 100%; }
-    .qr-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 8px; }
-    .url-chip {
-      font-size: 13px;
-      font-weight: 600;
-      color: #7dd3fc;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.28);
-      padding: 8px 10px;
-      border-radius: 10px;
-      word-break: break-all;
+    .qr-box svg {
+      width: 100%;
+      height: 100%;
+      display: block;
     }
-    .ip-list { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+    .qr-info {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .url-chip {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--md-on-primary-container);
+      background: var(--md-primary-container);
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
+    }
+    .ip-select-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .ip-select-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--md-on-surface-variant);
+    }
+    .ip-select {
+      padding: 6px 10px;
+      font-size: 12.5px;
+      border-radius: var(--radius-sm);
+      font-variant-numeric: tabular-nums;
+    }
+    .hint-text {
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--md-on-surface-variant);
+    }
 
+    /* ── Audio ── */
+    .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--md-on-surface-variant);
+      margin-bottom: 6px;
+    }
     .audio-meta {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       font-size: 12px;
-      color: var(--muted);
-      margin: 12px 0 6px;
-    }
-
-    .clip-form { display: flex; gap: 10px; margin-bottom: 14px; }
-    .clip-form textarea { min-height: 68px; resize: vertical; }
-    .clip-list { max-height: 210px; }
-    .file-list { max-height: 240px; margin-top: 12px; }
-
-    .transfer-section-hint {
-      font-size: 11.5px;
-      color: var(--muted);
-      margin-top: 8px;
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
+      color: var(--md-on-surface-variant);
+      margin: 13px 0 7px;
       font-variant-numeric: tabular-nums;
     }
 
-    @media (max-width: 880px) {
+    /* ── Clipboard ── */
+    .clip-form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 12px;
+      align-items: flex-end;
+    }
+    .clip-form textarea {
+      min-height: 68px;
+      resize: vertical;
+    }
+    .clip-send-btn {
+      align-self: flex-end;
+      height: 42px;
+      min-width: 84px;
+      flex-shrink: 0;
+    }
+    .clip-list { max-height: 250px; }
+
+    /* ── Files ── */
+    .file-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      background: var(--md-surface-container);
+    }
+    .toolbar-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--md-on-surface-variant);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dropzone-sub-actions {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .file-list {
+      max-height: 290px;
+      margin-top: 12px;
+    }
+
+    /* ── Peers Section ── */
+    .peer-add-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .peer-add-row input {
+      flex: 1;
+      min-width: 220px;
+      max-width: 380px;
+    }
+    .pending-pairs-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .pending-pairs-bar:empty {
+      display: none;
+    }
+    .pending-pair-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      background: var(--md-warning-container);
+      color: var(--md-on-warning-container);
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .peers-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .peers-grid.is-empty {
+      grid-template-columns: 1fr;
+    }
+    .peer-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 4px;
+    }
+    .peer-badges .tag {
+      margin-right: 0;
+    }
+    .peer-action-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .target-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .folder-summary-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--md-surface-container);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .folder-summary-box strong {
+      color: var(--md-on-surface);
+      word-break: break-all;
+    }
+    .folder-summary-meta {
+      font-size: 12px;
+      color: var(--md-on-surface-variant);
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 920px) {
       .grid { grid-template-columns: 1fr; }
+      .peers-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      body { padding: 12px; }
+      .qr-wrap { flex-direction: column; align-items: flex-start; }
+      .clip-form { flex-direction: column; align-items: stretch; }
+      .clip-send-btn { align-self: stretch; }
     }
   </style>
 </head>
 <body>
-  <div class="aurora">
-    <div class="blob b1"></div>
-    <div class="blob b2"></div>
-    <div class="blob b3"></div>
-  </div>
-
   <div class="shell">
-    <header class="glass topbar">
+    <!-- Top App Bar -->
+    <header class="surface-card topbar">
       <div class="brand">
-        <div class="logo">✦</div>
+        <img class="logo-img" src="/favicon.png" alt="LAN Toolbox" width="38" height="38" />
         <div>
           <h1>LAN Toolbox</h1>
           <p id="hostSubtitle">局域网极速工具箱 · Rust 原生引擎</p>
         </div>
       </div>
-      <div class="pills">
-        <div class="pill speed-pill" id="globalSpeedPill" title="全局实时传输速率（服务端统计：↑ 上传写入 · ↓ 下载发出）">
+      <div class="topbar-right">
+        <div class="pill speed-pill" id="globalSpeedPill" title="全局实时传输速率（服务端统计：↑ 上传 · ↓ 下载）">
           <span class="speed-up" id="globalUpSpeed">↑ 0 B/s</span>
           <span class="speed-sep">|</span>
           <span class="speed-down" id="globalDownSpeed">↓ 0 B/s</span>
         </div>
-        <div class="pill"><span class="dot ok" id="wsDot"></span><span id="wsText">服务运行中</span></div>
-        <div class="pill">App 端口 <strong id="tcpPortText">8081</strong></div>
-        <button class="btn btn-sm" id="updateBtn">v2.0.0 · 检查更新</button>
+        <div class="pill">
+          <span class="dot ok" id="wsDot"></span>
+          <span id="wsText">服务运行中</span>
+        </div>
+        <div class="pill">App <strong id="tcpPortText">8081</strong></div>
+        <button class="btn btn-sm btn-outlined" id="updateBtn">v2.1.2 · 检查更新</button>
+        <button class="btn btn-icon outlined" id="themeToggleBtn" title="切换浅色 / 深色主题" aria-label="切换浅色 / 深色主题"></button>
       </div>
     </header>
 
+    <!-- Primary 2-Column Workspace -->
     <div class="grid">
-      <!-- 左侧栏 -->
+      <!-- Left Column -->
       <div class="col">
-        <section class="glass card">
+        <!-- Mobile QR Connect -->
+        <section class="surface-card card">
           <div class="card-head">
-            <div class="card-title">📱 手机连接</div>
-            <button class="btn btn-sm" id="copyUrlBtn">复制地址</button>
+            <div class="card-title">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h6"/></svg>
+              <span>手机连接</span>
+            </div>
+            <button class="btn btn-sm btn-tonal" id="copyUrlBtn">复制地址</button>
           </div>
           <div class="qr-wrap">
             <div class="qr-box" id="qrBox"></div>
             <div class="qr-info">
               <div class="url-chip" id="mobileUrlText">加载中...</div>
-              <div class="ip-list" id="ipListText">扫码使用网页端，或安装 <strong>LanToolbox.apk</strong> 解锁后台音频与自动剪贴板。</div>
+              <div class="ip-select-wrap">
+                <label class="ip-select-label" for="ipSelect">选择网卡地址</label>
+                <select class="ip-select" id="ipSelect"></select>
+              </div>
+              <div class="hint-text">扫码打开网页端，或用 <strong>LanToolbox.apk</strong> 自动发现</div>
             </div>
           </div>
           <div class="disk-meta">
             <span>共享目录剩余空间</span>
-            <span id="diskFreeText">--</span>
+            <strong id="diskFreeText">--</strong>
           </div>
         </section>
 
-        <section class="glass card">
+        <!-- Computer Audio Stream -->
+        <section class="surface-card card">
           <div class="card-head">
-            <div class="card-title">🎧 电脑音频转发</div>
-            <button class="btn btn-sm btn-primary" id="audioToggleBtn">运行中</button>
+            <div class="card-title">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+              <span>电脑音频转发</span>
+            </div>
+            <button class="btn btn-sm btn-danger" id="audioToggleBtn">停止采集</button>
           </div>
-          <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:6px;">采集设备（热切换，即时生效）</label>
+          <label class="field-label" for="deviceSelect">采集设备（热切换，即时生效）</label>
           <select id="deviceSelect"></select>
-
           <div class="audio-meta">
             <span id="audioFormatText">--</span>
             <span id="audioClientsText">App: 0 · 网页: 0</span>
           </div>
           <div class="meter-track"><div class="meter-fill" id="meterFill"></div></div>
-          <div id="audioErrText" style="font-size:11.5px;color:#fda4af;margin-top:8px;min-height:14px;"></div>
+          <div class="audio-status-box" id="audioStatusBox"></div>
         </section>
       </div>
 
-      <!-- 右侧栏 -->
+      <!-- Right Column -->
       <div class="col">
-        <section class="glass card">
+        <!-- Shared Clipboard (Text + PNG Screenshot) -->
+        <section class="surface-card card">
           <div class="card-head">
-            <div class="card-title">📋 共享剪贴板（毫秒级双向同步）</div>
+            <div class="card-title">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+              <span>共享剪贴板</span>
+              <span class="tag tag-muted" style="margin-right:0;">文字 + PNG 截图</span>
+            </div>
             <button class="btn btn-sm btn-danger" id="clearClipBtn">清空</button>
           </div>
           <div class="clip-form">
-            <textarea id="clipInput" placeholder="在此输入或粘贴文字，发送后立即写入系统剪贴板并推送到手机（电脑其他地方 Ctrl+C 也会自动捕获）..."></textarea>
-            <button class="btn btn-primary" id="sendClipBtn" style="align-self:stretch;min-width:86px;">发送</button>
+            <textarea id="clipInput" placeholder="输入或粘贴文字（Ctrl+Enter 快速发送）；本机复制的文字与 PNG 截图也会自动同步到手机与已配对电脑..."></textarea>
+            <button class="btn btn-primary clip-send-btn" id="sendClipBtn">发送</button>
           </div>
           <div class="list clip-list" id="clipList">
-            <div class="empty">在电脑任意位置按 Ctrl+C，或从手机发送文字，这里会瞬时出现。</div>
+            <div class="empty">在电脑任意位置复制文字或截图，或从其他设备发送，这里会即时出现。</div>
           </div>
         </section>
 
-        <section class="glass card">
+        <!-- File & Folder Transfer -->
+        <section class="surface-card card">
           <div class="card-head">
-            <div class="card-title">📁 局域网文件互传</div>
-            <div style="display:flex;gap:8px;">
+            <div class="card-title">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              <span>局域网文件互传</span>
+            </div>
+            <div class="head-actions">
               <button class="btn btn-sm" id="openFolderBtn">打开目录</button>
+              <button class="btn btn-sm btn-tonal" id="pickFolderBtn">发送文件夹</button>
               <button class="btn btn-sm btn-primary" id="pickFileBtn">选择文件</button>
             </div>
           </div>
+
+          <div class="file-toolbar">
+            <div class="toolbar-label">
+              <span>文件夹流式压缩 (zstd)</span>
+            </div>
+            <div class="segmented" id="compressionGroup" role="group" aria-label="压缩模式">
+              <button class="seg-btn active" data-comp="auto">自动</button>
+              <button class="seg-btn" data-comp="off">关闭</button>
+              <button class="seg-btn" data-comp="on">开启</button>
+            </div>
+          </div>
+
           <input type="file" id="fileInput" multiple hidden />
+          <input type="file" id="folderInput" webkitdirectory multiple hidden />
+          <input type="file" id="peerFileInput" multiple hidden />
+
           <div class="dropzone" id="dropzone">
-            <div style="font-size:14px;font-weight:500;">拖拽文件到这里分享给手机</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:4px;">不限单文件大小（仅受磁盘剩余空间限制）· 自动逐文件显示进度与速率</div>
+            <div class="dropzone-icon">
+              <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </div>
+            <div style="font-size:14px;font-weight:500;">拖拽文件到这里，或点击上传到共享目录</div>
+            <div class="hint-text" style="margin-top:4px;">不限单文件大小（预留 200MB 磁盘安全余量）· 文件夹支持 TAR/zstd 流式传输与 Store-ZIP 打包下载</div>
+            <div class="dropzone-sub-actions">
+              <button class="btn btn-xs btn-outlined" id="shareFolderWebBtn" type="button">上传文件夹到共享目录</button>
+            </div>
           </div>
 
           <div class="transfer-list" id="localTransfers"></div>
@@ -225,18 +492,111 @@
         </section>
       </div>
     </div>
+
+    <!-- Full-Width Peers Card -->
+    <section class="surface-card card">
+      <div class="card-head">
+        <div class="card-title">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <span>局域网在线电脑 (Peers)</span>
+          <span class="tag tag-muted" id="selfDeviceBadge" style="margin-right:0;">本机 --</span>
+        </div>
+        <div class="head-actions">
+          <button class="btn btn-sm" id="refreshPeersBtn">刷新列表</button>
+        </div>
+      </div>
+
+      <form class="peer-add-row" id="manualPeerForm">
+        <input type="text" id="manualPeerInput" placeholder="手动添加电脑，例如 192.168.1.25:8080" autocomplete="off" />
+        <button class="btn btn-sm btn-tonal" type="submit" id="addPeerBtn">添加电脑</button>
+        <span class="hint-text">同一局域网设备会自动通过 UDP 8082 发现；首次互传前通过 6 位配对码建立加密令牌。</span>
+      </form>
+
+      <div class="pending-pairs-bar" id="pendingPairsBar"></div>
+
+      <div class="peers-grid is-empty" id="peersList">
+        <div class="empty">暂未发现其他在线电脑。请确认对方已启动 LAN Toolbox，或在上方输入 IP:端口 手动添加。</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 6-Digit Pairing Dialog -->
+  <div class="modal-backdrop" id="pairModal" role="dialog" aria-modal="true" aria-labelledby="pairModalTitle">
+    <div class="modal-dialog">
+      <h2 class="modal-title" id="pairModalTitle">设备配对</h2>
+      <div id="pairModalBody"></div>
+      <div class="modal-actions" id="pairModalActions"></div>
+    </div>
+  </div>
+
+  <!-- Folder Target Dialog -->
+  <div class="modal-backdrop" id="folderTargetModal" role="dialog" aria-modal="true" aria-labelledby="folderModalTitle">
+    <div class="modal-dialog">
+      <h2 class="modal-title" id="folderModalTitle">发送文件夹</h2>
+      <div class="folder-summary-box" id="folderSummaryBox"></div>
+      <div id="folderTargetHint" class="modal-desc"></div>
+      <div class="target-list" id="folderTargetList"></div>
+      <div class="modal-actions">
+        <button class="btn btn-text" id="folderModalWebUploadBtn" type="button">改为上传到共享目录</button>
+        <button class="btn btn-outlined" id="folderModalCloseBtn" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Send Existing File To Peer Dialog -->
+  <div class="modal-backdrop" id="sendFilePeerModal" role="dialog" aria-modal="true" aria-labelledby="sendFilePeerTitle">
+    <div class="modal-dialog">
+      <h2 class="modal-title" id="sendFilePeerTitle">发送到已配对电脑</h2>
+      <div class="folder-summary-box" id="sendFileSummaryBox"></div>
+      <div class="target-list" id="sendFileTargetList"></div>
+      <div class="modal-actions">
+        <button class="btn btn-outlined" id="sendFilePeerCloseBtn" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox Modal -->
+  <div class="modal-backdrop" id="lightboxModal" role="dialog" aria-modal="true" aria-label="截图预览">
+    <div class="modal-dialog wide">
+      <img class="lightbox-img" id="lightboxImg" src="" alt="剪贴板截图预览" />
+      <div class="modal-actions">
+        <a class="btn btn-tonal" id="lightboxDownloadLink" href="#" download="clipboard.png">下载 PNG</a>
+        <button class="btn btn-outlined" id="lightboxCloseBtn" type="button">关闭</button>
+      </div>
+    </div>
   </div>
 
   <div class="toast" id="toast"></div>
 
   <script>
+    // ── Theme Toggle ──
+    const THEME_KEY = 'lan-toolbox-theme';
+    const SUN_ICON = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+    const MOON_ICON = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      const btn = document.getElementById('themeToggleBtn');
+      if (btn) {
+        btn.innerHTML = theme === 'dark' ? SUN_ICON : MOON_ICON;
+        btn.title = theme === 'dark' ? '切换为浅色主题' : '切换为深色主题';
+      }
+    }
+    applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
+    document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem(THEME_KEY, next); } catch {}
+      applyTheme(next);
+    });
+
+    // ── Toast & Formatting Helpers ──
     const toastEl = document.getElementById('toast');
     let toastTimer;
     function toast(msg) {
       toastEl.textContent = msg;
       toastEl.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
     }
 
     function fmtSize(bytes) {
@@ -262,19 +622,58 @@
     }
 
     function fmtTime(ts) {
+      if (!ts) return '';
       const d = new Date(ts * 1000);
       return d.toTimeString().slice(0, 8);
     }
 
     function esc(s) {
-      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
 
+    function sourceMeta(src) {
+      if (src === 'pc') return { cls: 'tag-pc', label: '电脑' };
+      if (src === 'phone') return { cls: 'tag-phone', label: '手机' };
+      if (src && String(src).startsWith('peer')) return { cls: 'tag-peer', label: '局域网电脑' };
+      return { cls: 'tag-muted', label: src || '未知' };
+    }
+
+    // ── App State ──
     let mobileUrl = '';
     let audioEnabled = true;
     let clipboardCache = [];
-    const localUploads = new Map(); // id -> { name, loaded, total, speed, xhr }
+    let filesCache = [];
+    let peersState = { selfDevice: null, peers: [], pendingPairs: [] };
+    let activePairSessionId = null;
+    let pendingLocalFolder = null;
+    let pendingSendFile = null;
+    let pendingUploadPeerId = null;
+    const localUploads = new Map(); // id -> { name, loaded, total, speed, xhr, indeterminate }
 
+    // Compression preference
+    const COMP_KEY = 'lan-toolbox-compression';
+    let compressionMode = 'auto';
+    try {
+      const savedComp = localStorage.getItem(COMP_KEY);
+      if (savedComp === 'auto' || savedComp === 'off' || savedComp === 'on') compressionMode = savedComp;
+    } catch {}
+    function syncCompressionUI() {
+      document.querySelectorAll('#compressionGroup .seg-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.comp === compressionMode);
+      });
+    }
+    syncCompressionUI();
+    document.getElementById('compressionGroup').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-comp]');
+      if (!btn) return;
+      compressionMode = btn.dataset.comp;
+      try { localStorage.setItem(COMP_KEY, compressionMode); } catch {}
+      syncCompressionUI();
+      const labels = { auto: '自动 (智能识别)', off: '关闭 (直传原速)', on: '开启 (zstd 压缩)' };
+      toast(`压缩模式：${labels[compressionMode] || compressionMode}`);
+    });
+
+    // ── Clipboard Helpers ──
     async function copyText(text) {
       try {
         await navigator.clipboard.writeText(text);
@@ -292,6 +691,156 @@
       }
     }
 
+    async function copyImageByUrl(url) {
+      if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
+        toast('当前浏览器不支持直接写入图片剪贴板，请点击下载');
+        return;
+      }
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('fetch failed');
+        const blob = await res.blob();
+        const pngBlob = blob.type === 'image/png' ? blob : new Blob([blob], { type: 'image/png' });
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+        toast('已复制 PNG 截图到剪贴板');
+      } catch {
+        toast('复制图片失败（浏览器可能限制权限），可直接下载');
+      }
+    }
+
+    // ── Modal Helpers ──
+    function openModal(id) {
+      document.getElementById(id).classList.add('open');
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+    document.querySelectorAll('.modal-backdrop').forEach(bd => {
+      bd.addEventListener('click', (e) => {
+        if (e.target === bd && bd.id !== 'pairModal') {
+          bd.classList.remove('open');
+        }
+      });
+    });
+    document.getElementById('lightboxCloseBtn').addEventListener('click', () => closeModal('lightboxModal'));
+    document.getElementById('folderModalCloseBtn').addEventListener('click', () => closeModal('folderTargetModal'));
+    document.getElementById('folderModalWebUploadBtn').addEventListener('click', () => {
+      closeModal('folderTargetModal');
+      document.getElementById('folderInput').click();
+    });
+    document.getElementById('sendFilePeerCloseBtn').addEventListener('click', () => closeModal('sendFilePeerModal'));
+
+    function openLightbox(url, filename) {
+      document.getElementById('lightboxImg').src = url;
+      const dl = document.getElementById('lightboxDownloadLink');
+      dl.href = url;
+      dl.setAttribute('download', filename || 'clipboard.png');
+      openModal('lightboxModal');
+    }
+
+    // ── Zero-Dependency POSIX ustar Store-TAR Builder (with GNU LongLink for >100B UTF-8 paths) ──
+    const tarEncoder = new TextEncoder();
+    function tarWriteStr(buf, offset, len, str) {
+      const bytes = tarEncoder.encode(str);
+      buf.set(bytes.subarray(0, len), offset);
+    }
+    function tarWriteOctal(buf, offset, len, value) {
+      const oct = Math.max(0, Math.floor(value)).toString(8).padStart(len - 1, '0');
+      const s = oct.slice(-(len - 1));
+      for (let i = 0; i < s.length; i++) buf[offset + i] = s.charCodeAt(i);
+      buf[offset + len - 1] = 0;
+    }
+    function tarFinalizeChecksum(header) {
+      for (let i = 148; i < 156; i++) header[i] = 32; // spaces
+      let sum = 0;
+      for (let i = 0; i < 512; i++) sum += header[i];
+      const chk = sum.toString(8).padStart(6, '0');
+      for (let i = 0; i < 6; i++) header[148 + i] = chk.charCodeAt(i);
+      header[154] = 0;
+      header[155] = 32;
+    }
+    function tarMakeLongLink(pathBytes) {
+      const hdr = new Uint8Array(512);
+      tarWriteStr(hdr, 0, 100, '././@LongLink');
+      tarWriteStr(hdr, 100, 8, '0000000\0');
+      tarWriteStr(hdr, 108, 8, '0000000\0');
+      tarWriteStr(hdr, 116, 8, '0000000\0');
+      tarWriteOctal(hdr, 124, 12, pathBytes.length + 1);
+      tarWriteStr(hdr, 136, 12, '00000000000\0');
+      hdr[156] = 76; // 'L'
+      tarWriteStr(hdr, 257, 6, 'ustar\0');
+      tarWriteStr(hdr, 263, 2, '00');
+      tarFinalizeChecksum(hdr);
+      const dataLen = pathBytes.length + 1;
+      const padLen = (512 - (dataLen % 512)) % 512;
+      const payload = new Uint8Array(dataLen + padLen);
+      payload.set(pathBytes, 0);
+      return [hdr, payload];
+    }
+    function tarAppendEntryHeaders(parts, entryPath, size, mtimeSec, isDir) {
+      const pathBytes = tarEncoder.encode(entryPath);
+      if (pathBytes.length > 100) {
+        const longParts = tarMakeLongLink(pathBytes);
+        parts.push(longParts[0], longParts[1]);
+      }
+      const hdr = new Uint8Array(512);
+      hdr.set(pathBytes.subarray(0, Math.min(pathBytes.length, 99)), 0);
+      tarWriteStr(hdr, 100, 8, isDir ? '0000755\0' : '0000644\0');
+      tarWriteStr(hdr, 108, 8, '0000000\0');
+      tarWriteStr(hdr, 116, 8, '0000000\0');
+      tarWriteOctal(hdr, 124, 12, isDir ? 0 : size);
+      tarWriteOctal(hdr, 136, 12, mtimeSec);
+      hdr[156] = isDir ? 53 : 48; // '5' dir, '0' file
+      tarWriteStr(hdr, 257, 6, 'ustar\0');
+      tarWriteStr(hdr, 263, 2, '00');
+      tarFinalizeChecksum(hdr);
+      parts.push(hdr);
+    }
+    function sanitizeRelTarPath(raw) {
+      return String(raw || '')
+        .replace(/\\/g, '/')
+        .split('/')
+        .filter(seg => seg && seg !== '.' && seg !== '..')
+        .join('/');
+    }
+    function buildStoreTarBlob(files) {
+      const parts = [];
+      const seenDirs = new Set();
+      let rootName = '';
+      let fileCount = 0;
+
+      for (const file of files) {
+        const rel = sanitizeRelTarPath(file.webkitRelativePath || file.name);
+        if (!rel) continue;
+        const segs = rel.split('/');
+        if (!rootName) rootName = segs[0] || 'folder';
+        // Emit parent directories once
+        let cur = '';
+        for (let i = 0; i < segs.length - 1; i++) {
+          cur = cur ? `${cur}/${segs[i]}` : segs[i];
+          if (!seenDirs.has(cur)) {
+            seenDirs.add(cur);
+            tarAppendEntryHeaders(parts, `${cur}/`, 0, Math.floor(Date.now() / 1000), true);
+          }
+        }
+        const mtimeSec = Math.floor((file.lastModified || Date.now()) / 1000);
+        tarAppendEntryHeaders(parts, rel, file.size, mtimeSec, false);
+        parts.push(file); // lazy File slice reference, zero RAM copy!
+        const rem = file.size % 512;
+        if (rem !== 0) parts.push(new Uint8Array(512 - rem));
+        fileCount++;
+      }
+
+      if (!fileCount) return null;
+      parts.push(new Uint8Array(1024)); // EOF double zero blocks
+      return {
+        rootName: rootName || 'folder',
+        fileCount,
+        blob: new Blob(parts, { type: 'application/x-tar' }),
+      };
+    }
+
+    // ── Audio Status UI ──
     function updateAudioUI(a) {
       if (!a) return;
       audioEnabled = !!a.enabled;
@@ -300,23 +849,38 @@
       btn.className = audioEnabled ? 'btn btn-sm btn-danger' : 'btn btn-sm btn-primary';
       document.getElementById('audioFormatText').textContent = a.running
         ? `${(a.sampleRate / 1000).toFixed(1)} kHz · ${a.channels}ch · 32f`
-        : '已暂停';
+        : (audioEnabled ? '等待音频设备...' : '已暂停');
       document.getElementById('audioClientsText').textContent =
         `App: ${a.appClients || 0} · 网页: ${a.webAudioClients || 0}`;
+
       const pct = Math.min(100, Math.round(Math.pow(a.peak || 0, 0.5) * 100));
-      document.getElementById('meterFill').style.width = pct + '%';
-      document.getElementById('audioErrText').textContent = a.error || '';
+      const fill = document.getElementById('meterFill');
+      fill.style.width = pct + '%';
+      fill.classList.toggle('active-level', pct > 0 && pct <= 85);
+      fill.classList.toggle('peak-high', pct > 85);
+
+      const box = document.getElementById('audioStatusBox');
+      const errMsg = (a.error || '').trim();
+      if (errMsg) {
+        box.className = 'audio-status-box show error';
+        box.textContent = errMsg;
+      } else if (!audioEnabled) {
+        box.className = 'audio-status-box show info';
+        box.textContent = '音频转发已手动暂停，点击右上角「开启采集」即可恢复。';
+      } else {
+        box.className = 'audio-status-box';
+        box.textContent = '';
+      }
     }
 
+    // ── Transfer Stats & Progress ──
     function updateTransferStats(msg) {
       const up = msg.uploadBps || 0;
       const down = msg.downloadBps || 0;
       document.getElementById('globalUpSpeed').textContent = `↑ ${fmtSpeed(up)}`;
       document.getElementById('globalDownSpeed').textContent = `↓ ${fmtSpeed(down)}`;
-      const pill = document.getElementById('globalSpeedPill');
-      pill.classList.toggle('active', up > 0 || down > 0);
+      document.getElementById('globalSpeedPill').classList.toggle('active', up > 0 || down > 0);
 
-      // 展示非本页 XHR 上传的其他活跃传输（如手机上传、任意端下载）
       const active = (msg.activeTransfers || []).filter(t => !localUploads.has(t.id));
       const box = document.getElementById('remoteTransfers');
       if (!active.length) {
@@ -325,16 +889,17 @@
       }
       box.innerHTML = active.map(t => {
         const isDown = t.direction === 'download';
-        const pct = t.total > 0 ? Math.min(100, (t.transferred / t.total) * 100) : 0;
-        const sizeLabel = t.total > 0 ? `${fmtSize(t.transferred)} / ${fmtSize(t.total)} (${pct.toFixed(1)}%)` : fmtSize(t.transferred);
+        const hasTotal = t.total > 0;
+        const pct = hasTotal ? Math.min(100, (t.transferred / t.total) * 100) : 0;
+        const sizeLabel = hasTotal ? `${fmtSize(t.transferred)} / ${fmtSize(t.total)} (${pct.toFixed(1)}%)` : fmtSize(t.transferred);
         return `
           <div class="transfer-card ${isDown ? 'download' : ''}">
             <div class="transfer-head">
-              <span class="tag ${isDown ? 'tag-pc' : 'tag-phone'}" style="margin-right:0;">${isDown ? '↓ 下载中' : '↑ 接收中'}</span>
+              <span class="tag ${isDown ? 'tag-peer' : 'tag-pc'}" style="margin-right:0;">${isDown ? '↓ 下载中' : '↑ 接收中'}</span>
               <div class="transfer-name" title="${esc(t.name)}">${esc(t.name)}</div>
-              <span style="color:${isDown ? '#6ee7b7' : '#7dd3fc'};font-weight:600;font-variant-numeric:tabular-nums;">${fmtSpeed(t.bps)}</span>
+              <span class="transfer-speed">${fmtSpeed(t.bps)}</span>
             </div>
-            <div class="progress-track"><div class="progress-fill" style="width:${t.total > 0 ? pct.toFixed(1) : 100}%;"></div></div>
+            <div class="progress-track"><div class="progress-fill ${hasTotal ? '' : 'indeterminate'}" style="width:${hasTotal ? pct.toFixed(1) : 38}%;"></div></div>
             <div class="transfer-meta">
               <span>${sizeLabel}</span>
               <span>剩余 ${fmtEta(t.total - t.transferred, t.bps)}</span>
@@ -355,15 +920,15 @@
         html.push(`
           <div class="transfer-card">
             <div class="transfer-head">
-              <span class="tag tag-pc" style="margin-right:0;">↑ 上传</span>
+              <span class="tag tag-pc" style="margin-right:0;">${u.label || '↑ 上传'}</span>
               <div class="transfer-name" title="${esc(u.name)}">${esc(u.name)}</div>
-              <span style="color:#7dd3fc;font-weight:600;font-variant-numeric:tabular-nums;">${fmtSpeed(u.speed)}</span>
-              <button class="btn btn-xs btn-danger" data-cancel-upload="${esc(id)}">取消</button>
+              <span class="transfer-speed">${fmtSpeed(u.speed)}</span>
+              ${u.xhr ? `<button class="btn btn-xs btn-danger" data-cancel-upload="${esc(id)}">取消</button>` : ''}
             </div>
-            <div class="progress-track"><div class="progress-fill" style="width:${pct.toFixed(1)}%;"></div></div>
+            <div class="progress-track"><div class="progress-fill ${u.indeterminate ? 'indeterminate' : ''}" style="width:${pct.toFixed(1)}%;"></div></div>
             <div class="transfer-meta">
-              <span>${fmtSize(u.loaded)} / ${fmtSize(u.total)} (${pct.toFixed(1)}%)</span>
-              <span>剩余 ${fmtEta(u.total - u.loaded, u.speed)}</span>
+              <span>${u.indeterminate ? (u.metaText || '正在流式发送...') : `${fmtSize(u.loaded)} / ${fmtSize(u.total)} (${pct.toFixed(1)}%)`}</span>
+              <span>${u.indeterminate ? '' : `剩余 ${fmtEta(u.total - u.loaded, u.speed)}`}</span>
             </div>
           </div>`);
       }
@@ -377,6 +942,18 @@
       if (u && u.xhr) u.xhr.abort();
     });
 
+    function classifyLanIp(ip) {
+      const parts = String(ip || '').split('.').map(Number);
+      if (parts.length === 4 && parts.every(n => Number.isInteger(n) && n >= 0 && n <= 255)) {
+        const [a, b] = parts;
+        if ((a === 192 && b === 168) || a === 10) return '局域网';
+        if (a === 172 && b >= 16 && b <= 31) return '局域网 / 容器';
+        if ((a === 198 && (b === 18 || b === 19)) || (a === 2 && b === 0)) return '代理 / 虚拟网卡';
+      }
+      return '其他网卡';
+    }
+
+    // ── Info & Audio Devices ──
     async function loadInfo(selectedIp = '') {
       const url = selectedIp ? `/api/info?ip=${encodeURIComponent(selectedIp)}` : '/api/info';
       const res = await fetch(url);
@@ -387,18 +964,32 @@
       }
       const engineLabel = data.engine === 'rust' ? 'Rust 原生引擎' : '极速局域网引擎';
       document.getElementById('hostSubtitle').textContent = `主机 ${data.hostname} · ${engineLabel}`;
-      document.getElementById('mobileUrlText').textContent = data.mobileUrl;
+      const urlChip = document.getElementById('mobileUrlText');
+      urlChip.textContent = data.mobileUrl;
+      urlChip.title = data.mobileUrl;
       document.getElementById('tcpPortText').textContent = data.tcpPort;
       document.getElementById('qrBox').innerHTML = data.qrSvg;
       if (typeof data.diskFreeBytes === 'number' && data.diskFreeBytes > 0) {
         document.getElementById('diskFreeText').textContent = fmtSize(data.diskFreeBytes);
       }
 
-      const ipWrap = document.getElementById('ipListText');
-      ipWrap.innerHTML = (data.ips || []).map(ip => {
-        const active = ip === data.primaryIp;
-        return `<span data-ip="${esc(ip)}" style="display:inline-block;margin:3px 4px 0 0;padding:2px 7px;border-radius:999px;cursor:pointer;border:1px solid ${active?'rgba(56,189,248,.65)':'rgba(255,255,255,.15)'};background:${active?'rgba(56,189,248,.22)':'rgba(255,255,255,.06)'};color:${active?'#e0f2fe':'var(--muted)'};">${esc(ip)}</span>`;
-      }).join('');
+      const ipSel = document.getElementById('ipSelect');
+      const ips = data.ips || [];
+      ipSel.innerHTML = '';
+      if (!ips.length && data.primaryIp) {
+        const opt = document.createElement('option');
+        opt.value = data.primaryIp;
+        opt.textContent = `${data.primaryIp} (推荐)`;
+        ipSel.appendChild(opt);
+      } else {
+        ips.forEach((ip, idx) => {
+          const opt = document.createElement('option');
+          opt.value = ip;
+          opt.textContent = `${ip} (${idx === 0 ? '推荐' : classifyLanIp(ip)})`;
+          if (ip === data.primaryIp) opt.selected = true;
+          ipSel.appendChild(opt);
+        });
+      }
 
       const sel = document.getElementById('deviceSelect');
       sel.innerHTML = '';
@@ -412,37 +1003,73 @@
       updateAudioUI(data.audio);
     }
 
-    document.getElementById('ipListText').addEventListener('click', (e) => {
-      const chip = e.target.closest('[data-ip]');
-      if (chip) loadInfo(chip.dataset.ip);
+    document.getElementById('ipSelect').addEventListener('change', (e) => {
+      if (e.target.value) loadInfo(e.target.value);
     });
 
+    // ── Clipboard (Text + PNG Image) ──
     function renderClipList(items) {
       clipboardCache = items || [];
       const box = document.getElementById('clipList');
       if (!clipboardCache.length) {
-        box.innerHTML = '<div class="empty">在电脑任意位置按 Ctrl+C，或从手机发送文字，这里会瞬时出现。</div>';
+        box.innerHTML = '<div class="empty">在电脑任意位置复制文字或截图，或从其他设备发送，这里会即时出现。</div>';
         return;
       }
       box.innerHTML = clipboardCache.map((item, idx) => {
-        const tagClass = item.source === 'pc' ? 'tag-pc' : 'tag-phone';
-        const tagName = item.source === 'pc' ? '电脑' : '手机';
+        const meta = sourceMeta(item.source);
+        const isImg = item.kind === 'image' && item.imageId;
+        if (isImg) {
+          const imgUrl = `/api/clipboard/image/${encodeURIComponent(item.imageId)}`;
+          const sizeStr = item.imageSize ? ` · ${fmtSize(item.imageSize)}` : '';
+          return `
+            <div class="item">
+              <div class="item-main">
+                <img class="clip-thumb" src="${imgUrl}" alt="剪贴板截图" data-preview-idx="${idx}" loading="lazy" />
+                <div class="item-sub">
+                  <span class="tag ${meta.cls}">${esc(meta.label)}</span>
+                  <span class="tag tag-img">PNG 截图</span>
+                  <span>${fmtTime(item.created_at)}${esc(sizeStr)}</span>
+                </div>
+              </div>
+              <div class="item-actions">
+                <button class="btn btn-sm btn-tonal" data-copy-img-idx="${idx}">复制</button>
+                <a class="btn btn-sm" href="${imgUrl}" download="clipboard-${encodeURIComponent(item.imageId)}.png">下载</a>
+              </div>
+            </div>`;
+        }
         return `
           <div class="item">
             <div class="item-main">
               <div class="clip-text">${esc(item.text)}</div>
-              <div class="item-sub"><span class="tag ${tagClass}">${tagName}</span>${fmtTime(item.created_at)}</div>
+              <div class="item-sub"><span class="tag ${meta.cls}">${esc(meta.label)}</span><span>${fmtTime(item.created_at)}</span></div>
             </div>
-            <button class="btn btn-sm" data-copy-idx="${idx}">复制</button>
+            <div class="item-actions">
+              <button class="btn btn-sm btn-tonal" data-copy-idx="${idx}">复制</button>
+            </div>
           </div>`;
       }).join('');
     }
 
     document.getElementById('clipList').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-copy-idx]');
-      if (!btn) return;
-      const item = clipboardCache[Number(btn.dataset.copyIdx)];
-      if (item) copyText(item.text);
+      const preview = e.target.closest('[data-preview-idx]');
+      if (preview) {
+        const item = clipboardCache[Number(preview.dataset.previewIdx)];
+        if (item && item.imageId) {
+          openLightbox(`/api/clipboard/image/${encodeURIComponent(item.imageId)}`, `clipboard-${item.imageId}.png`);
+        }
+        return;
+      }
+      const imgBtn = e.target.closest('[data-copy-img-idx]');
+      if (imgBtn) {
+        const item = clipboardCache[Number(imgBtn.dataset.copyImgIdx)];
+        if (item && item.imageId) copyImageByUrl(`/api/clipboard/image/${encodeURIComponent(item.imageId)}`);
+        return;
+      }
+      const txtBtn = e.target.closest('[data-copy-idx]');
+      if (txtBtn) {
+        const item = clipboardCache[Number(txtBtn.dataset.copyIdx)];
+        if (item) copyText(item.text);
+      }
     });
 
     async function loadClipboard() {
@@ -451,40 +1078,161 @@
       renderClipList(data.items);
     }
 
-    async function loadFiles() {
-      const res = await fetch('/api/files');
-      const data = await res.json();
+    // ── Shared Files & Folders ──
+    const FILE_ICON_SVG = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+    const FOLDER_ICON_SVG = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+
+    function renderFilesList() {
       const box = document.getElementById('fileList');
-      if (!data.files || !data.files.length) {
+      if (!filesCache.length) {
         box.innerHTML = '<div class="empty">暂无共享文件</div>';
         return;
       }
-      box.innerHTML = data.files.map(f => {
-        const tagClass = f.source === 'pc' ? 'tag-pc' : 'tag-phone';
-        const tagName = f.source === 'pc' ? '电脑' : '手机';
+      const hasPairedPeers = (peersState.peers || []).some(p => p.paired);
+      box.innerHTML = filesCache.map(f => {
+        const meta = sourceMeta(f.source);
+        const isDir = !!f.isDir;
+        const sizeBytes = isDir ? (f.totalBytes != null ? f.totalBytes : f.size) : f.size;
+        const dlHref = isDir
+          ? `/api/files/download-folder/${encodeURIComponent(f.id)}`
+          : `/api/files/download/${encodeURIComponent(f.id)}`;
+        const dlText = isDir ? '打包下载' : '下载';
+        const folderTag = isDir ? `<span class="tag tag-folder">文件夹 · ${f.fileCount || 0} 项</span>` : '';
+        const pushBtn = (!isDir && hasPairedPeers)
+          ? `<button class="btn btn-sm" data-send-file-id="${esc(f.id)}" title="直推到已配对电脑">发给电脑</button>`
+          : '';
         return `
           <div class="item">
+            <div class="item-icon ${isDir ? 'folder' : ''}">${isDir ? FOLDER_ICON_SVG : FILE_ICON_SVG}</div>
             <div class="item-main">
               <div class="item-title" title="${esc(f.name)}">${esc(f.name)}</div>
-              <div class="item-sub"><span class="tag ${tagClass}">${tagName}</span>${fmtSize(f.size)} · ${fmtTime(f.created_at)}</div>
+              <div class="item-sub">
+                ${folderTag}
+                <span class="tag ${meta.cls}">${esc(meta.label)}</span>
+                <span>${fmtSize(sizeBytes)} · ${fmtTime(f.created_at)}</span>
+              </div>
             </div>
-            <a class="btn btn-sm" href="/api/files/download/${encodeURIComponent(f.id)}" download>下载</a>
-            <button class="btn btn-sm btn-danger" data-del-id="${esc(f.id)}">删</button>
+            <div class="item-actions">
+              ${pushBtn}
+              <a class="btn btn-sm btn-tonal" href="${dlHref}" ${isDir ? '' : 'download'} data-dl-name="${esc(f.name)}" data-dl-dir="${isDir ? '1' : '0'}">${dlText}</a>
+              <button class="btn btn-sm btn-danger" data-del-id="${esc(f.id)}">删除</button>
+            </div>
           </div>`;
       }).join('');
     }
 
+    async function loadFiles() {
+      const res = await fetch('/api/files');
+      const data = await res.json();
+      filesCache = data.files || [];
+      renderFilesList();
+    }
+
     document.getElementById('fileList').addEventListener('click', async (e) => {
-      const btn = e.target.closest('[data-del-id]');
-      if (!btn) return;
-      await fetch('/api/files/' + encodeURIComponent(btn.dataset.delId), { method: 'DELETE' });
-      toast('已删除');
+      const sendBtn = e.target.closest('[data-send-file-id]');
+      if (sendBtn) {
+        const f = filesCache.find(x => x.id === sendBtn.dataset.sendFileId);
+        if (f) openSendFilePeerModal(f);
+        return;
+      }
+      const delBtn = e.target.closest('[data-del-id]');
+      if (!delBtn) return;
+      const res = await fetch('/api/files/' + encodeURIComponent(delBtn.dataset.delId), { method: 'DELETE' });
+      if (res.ok) toast('已删除');
+      else toast('删除失败');
     });
 
+    // ── File & Folder Uploads ──
     function uploadSingleFile(file) {
       return new Promise((resolve) => {
         const uploadId = `pc-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        const state = { name: file.name, loaded: 0, total: file.size, speed: 0, xhr: null };
+        const state = { name: file.name, label: '↑ 上传', loaded: 0, total: file.size, speed: 0, xhr: null };
+        localUploads.set(uploadId, state);
+        renderLocalUploads();
+
+        const xhr = new XMLHttpRequest();
+        state.xhr = xhr;
+        let lastLoaded = 0;
+        let lastTime = performance.now();
+
+        xhr.upload.onprogress = (ev) => {
+          if (!ev.lengthComputable) return;
+          const now = performance.now();
+          const dt = (now - lastTime) / 1000;
+          state.loaded = ev.loaded;
+          state.total = ev.total;
+          if (dt >= 0.2) {
+            const inst = (ev.loaded - lastLoaded) / dt;
+            state.speed = state.speed > 0 ? state.speed * 0.65 + inst * 0.35 : inst;
+            lastLoaded = ev.loaded;
+            lastTime = now;
+            renderLocalUploads();
+          }
+        };
+
+        const done = (uploadedFile) => {
+          localUploads.delete(uploadId);
+          renderLocalUploads();
+          resolve(uploadedFile || null);
+        };
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            let uploaded = null;
+            try {
+              const body = JSON.parse(xhr.responseText);
+              uploaded = (body.uploaded && body.uploaded[0]) || body.file || null;
+            } catch {}
+            toast(`已分享：${file.name}`);
+            done(uploaded);
+          } else {
+            let msg = `上传失败 (${xhr.status})`;
+            try {
+              const body = JSON.parse(xhr.responseText);
+              if (body && body.error) msg = body.error;
+            } catch {}
+            toast(msg);
+            done(null);
+          }
+        };
+        xhr.onerror = () => { toast(`网络错误：${file.name}`); done(null); };
+        xhr.onabort = () => { toast(`已取消：${file.name}`); done(null); };
+
+        const fd = new FormData();
+        fd.append('file', file);
+        const q = new URLSearchParams({ source: 'pc', uploadId, totalSize: String(file.size) });
+        xhr.open('POST', `/api/files/upload?${q.toString()}`);
+        xhr.send(fd);
+      });
+    }
+
+    async function uploadFiles(fileList) {
+      if (!fileList || !fileList.length) return;
+      const arr = Array.from(fileList);
+      for (const file of arr) {
+        await uploadSingleFile(file);
+      }
+      loadFiles();
+      loadInfo();
+    }
+
+    function uploadFolderViaTar(fileList) {
+      return new Promise((resolve) => {
+        const archive = buildStoreTarBlob(Array.from(fileList || []));
+        if (!archive) {
+          toast('所选文件夹为空');
+          resolve();
+          return;
+        }
+        const uploadId = `pc-dir-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const state = {
+          name: `${archive.rootName} (${archive.fileCount} 项)`,
+          label: '↑ 文件夹',
+          loaded: 0,
+          total: archive.blob.size,
+          speed: 0,
+          xhr: null,
+        };
         localUploads.set(uploadId, state);
         renderLocalUploads();
 
@@ -511,14 +1259,16 @@
         const done = () => {
           localUploads.delete(uploadId);
           renderLocalUploads();
+          loadFiles();
+          loadInfo();
           resolve();
         };
 
         xhr.onload = () => {
           if (xhr.status >= 200 && xhr.status < 300) {
-            toast(`已分享：${file.name}`);
+            toast(`文件夹已上传：${archive.rootName}`);
           } else {
-            let msg = `上传失败 (${xhr.status})`;
+            let msg = `文件夹上传失败 (${xhr.status})`;
             try {
               const body = JSON.parse(xhr.responseText);
               if (body && body.error) msg = body.error;
@@ -527,30 +1277,454 @@
           }
           done();
         };
-        xhr.onerror = () => { toast(`网络错误：${file.name}`); done(); };
-        xhr.onabort = () => { toast(`已取消：${file.name}`); done(); };
+        xhr.onerror = () => { toast(`网络错误：${archive.rootName}`); done(); };
+        xhr.onabort = () => { toast(`已取消：${archive.rootName}`); done(); };
 
-        const fd = new FormData();
-        fd.append('file', file);
-        const q = new URLSearchParams({ source: 'pc', uploadId, totalSize: String(file.size) });
-        xhr.open('POST', `/api/files/upload?${q.toString()}`);
-        xhr.send(fd);
+        const q = new URLSearchParams({
+          source: 'pc',
+          name: archive.rootName,
+          compression: compressionMode,
+          uploadId,
+          totalSize: String(archive.blob.size),
+        });
+        xhr.open('POST', `/api/folders/upload?${q.toString()}`);
+        xhr.setRequestHeader('Content-Type', 'application/x-tar');
+        xhr.send(archive.blob);
       });
     }
 
-    async function uploadFiles(fileList) {
-      if (!fileList || !fileList.length) return;
-      const arr = Array.from(fileList);
-      for (const file of arr) {
-        await uploadSingleFile(file);
+    // ── Peers & 6-Digit Pairing ──
+    const PC_ICON_SVG = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
+    const SYNC_MODES = [
+      { value: 'bidirectional', label: '双向' },
+      { value: 'send_only', label: '仅发' },
+      { value: 'receive_only', label: '仅收' },
+      { value: 'paused', label: '暂停' },
+    ];
+
+    function renderPeers() {
+      const self = peersState.selfDevice;
+      if (self) {
+        const shortId = self.deviceId ? String(self.deviceId).slice(0, 8) : '--';
+        document.getElementById('selfDeviceBadge').textContent = `${self.name || '本机'} · ${shortId}`;
       }
-      loadFiles();
-      loadInfo();
+
+      // Pending pair requests bar
+      const pendingBar = document.getElementById('pendingPairsBar');
+      const pending = peersState.pendingPairs || [];
+      if (!pending.length) {
+        pendingBar.innerHTML = '';
+      } else {
+        pendingBar.innerHTML = pending.map(p => {
+          const isIncoming = p.direction === 'incoming';
+          const text = isIncoming
+            ? `收到来自 ${p.name || p.host} (${p.host}:${p.port}) 的配对请求`
+            : `等待 ${p.name || p.host} 确认配对（配对码：${p.code || '------'}）`;
+          return `
+            <div class="pending-pair-item">
+              <span>${esc(text)}</span>
+              <button class="btn btn-xs btn-primary" data-open-pair="${esc(p.sessionId)}">${isIncoming ? '输入配对码' : '查看'}</button>
+            </div>`;
+        }).join('');
+      }
+
+      const listEl = document.getElementById('peersList');
+      const peers = peersState.peers || [];
+      if (!peers.length) {
+        listEl.classList.add('is-empty');
+        listEl.innerHTML = '<div class="empty">暂未发现其他在线电脑。请确认对方已启动 LAN Toolbox，或在上方输入 IP:端口 手动添加。</div>';
+        return;
+      }
+      listEl.classList.remove('is-empty');
+      listEl.innerHTML = peers.map(p => {
+        const isLive = !!p.connected || !!p.online;
+        const statusTag = p.connected
+          ? '<span class="tag tag-peer">已连接</span>'
+          : (p.online ? '<span class="tag tag-pc">在线</span>' : '<span class="tag tag-muted">离线</span>');
+        const pairTag = p.paired
+          ? '<span class="tag tag-peer">已配对</span>'
+          : '<span class="tag tag-muted">未配对</span>';
+        const originTag = p.discovered
+          ? '<span class="tag tag-muted">自动发现</span>'
+          : (p.manual ? '<span class="tag tag-muted">手动添加</span>' : '');
+        const verTag = p.version ? `<span class="tag tag-muted">v${esc(p.version)}</span>` : '';
+
+        const modeSeg = p.paired ? `
+          <div class="segmented" role="group" aria-label="同步模式">
+            ${SYNC_MODES.map(m => `<button type="button" class="seg-btn ${p.syncMode === m.value ? 'active' : ''}" data-peer-mode="${esc(p.peerId)}" data-mode="${m.value}">${m.label}</button>`).join('')}
+          </div>` : '';
+
+        const actions = p.paired
+          ? `
+            <div class="peer-action-row">
+              <button type="button" class="btn btn-xs btn-tonal" data-peer-send-file="${esc(p.peerId)}" ${p.online ? '' : 'disabled'}>发文件</button>
+              <button type="button" class="btn btn-xs btn-tonal" data-peer-send-folder="${esc(p.peerId)}" ${p.online ? '' : 'disabled'}>发文件夹</button>
+              <button type="button" class="btn btn-xs btn-danger" data-peer-remove="${esc(p.peerId)}">取消配对</button>
+            </div>`
+          : `
+            <div class="peer-action-row">
+              <button type="button" class="btn btn-sm btn-primary" data-peer-pair="${esc(p.peerId)}">配对</button>
+              <button type="button" class="btn btn-sm btn-outlined" data-peer-remove="${esc(p.peerId)}">移除</button>
+            </div>`;
+
+        return `
+          <div class="peer-card">
+            <div class="peer-top">
+              <div class="item-icon ${isLive ? 'peer-online' : 'peer-offline'}">${PC_ICON_SVG}</div>
+              <div class="item-main">
+                <div class="item-title">${esc(p.name || p.host)}</div>
+                <div class="item-sub num">${esc(p.host)}:${esc(p.port)}</div>
+                <div class="peer-badges">${statusTag}${pairTag}${originTag}${verTag}</div>
+              </div>
+            </div>
+            <div class="peer-controls">
+              ${modeSeg || '<span class="hint-text">配对后可同步剪贴板与直传文件夹</span>'}
+              ${actions}
+            </div>
+          </div>`;
+      }).join('');
     }
 
-    // Events
-    document.getElementById('copyUrlBtn').onclick = () => copyText(mobileUrl);
-    document.getElementById('updateBtn').onclick = async () => {
+    async function loadPeers() {
+      try {
+        const res = await fetch('/api/peers');
+        if (!res.ok) return;
+        const data = await res.json();
+        peersState = {
+          selfDevice: data.selfDevice || null,
+          peers: data.peers || [],
+          pendingPairs: data.pendingPairs || [],
+        };
+        renderPeers();
+        renderFilesList();
+
+        // Keep open pair modal synced if session disappeared
+        if (activePairSessionId) {
+          const found = peersState.pendingPairs.find(p => p.sessionId === activePairSessionId);
+          if (!found) {
+            activePairSessionId = null;
+            closeModal('pairModal');
+          }
+        }
+      } catch {}
+    }
+
+    function openPairModal(pair) {
+      if (!pair) return;
+      activePairSessionId = pair.sessionId;
+      const title = document.getElementById('pairModalTitle');
+      const body = document.getElementById('pairModalBody');
+      const actions = document.getElementById('pairModalActions');
+
+      if (pair.direction === 'incoming') {
+        title.textContent = '确认配对请求';
+        body.innerHTML = `
+          <p class="modal-desc"><strong>${esc(pair.name || pair.host)}</strong> (${esc(pair.host)}:${esc(pair.port)}) 请求与本机配对。请输入对方屏幕上显示的 6 位数字配对码：</p>
+          <input type="text" id="pairCodeInput" class="pin-input" maxlength="6" inputmode="numeric" placeholder="000000" autocomplete="off" />
+          <div id="pairErrorText" style="font-size:12px;color:var(--md-error);min-height:16px;"></div>`;
+        actions.innerHTML = `
+          <button type="button" class="btn btn-danger" id="pairRejectBtn">拒绝</button>
+          <button type="button" class="btn btn-primary" id="pairConfirmBtn">确认配对</button>`;
+        setTimeout(() => {
+          const inp = document.getElementById('pairCodeInput');
+          if (inp) inp.focus();
+        }, 60);
+
+        document.getElementById('pairRejectBtn').onclick = () => respondPair(pair.sessionId, false, '');
+        document.getElementById('pairConfirmBtn').onclick = () => {
+          const code = (document.getElementById('pairCodeInput').value || '').trim();
+          if (!/^\d{6}$/.test(code)) {
+            document.getElementById('pairErrorText').textContent = '请输入完整的 6 位数字配对码';
+            return;
+          }
+          respondPair(pair.sessionId, true, code);
+        };
+      } else {
+        title.textContent = '正在等待对方确认';
+        body.innerHTML = `
+          <p class="modal-desc">请在 <strong>${esc(pair.name || pair.host)}</strong> (${esc(pair.host)}:${esc(pair.port)}) 上输入以下 6 位配对码：</p>
+          <div class="pin-display">${esc(pair.code || '------')}</div>
+          <p class="modal-desc" style="font-size:12px;">配对码 120 秒内有效，仅用于建立一次性安全令牌。</p>`;
+        actions.innerHTML = `
+          <button type="button" class="btn btn-outlined" id="pairCancelBtn">取消请求</button>
+          <button type="button" class="btn btn-tonal" id="pairHideBtn">后台等待</button>`;
+        document.getElementById('pairCancelBtn').onclick = () => respondPair(pair.sessionId, false, '');
+        document.getElementById('pairHideBtn').onclick = () => {
+          activePairSessionId = null;
+          closeModal('pairModal');
+        };
+      }
+      openModal('pairModal');
+    }
+
+    async function respondPair(sessionId, accept, code) {
+      const payload = { sessionId, accept };
+      if (accept) payload.code = code;
+      try {
+        const res = await fetch('/api/peers/pair/respond', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok || data.ok === false) {
+          const errEl = document.getElementById('pairErrorText');
+          if (errEl) errEl.textContent = data.error || '配对校验失败';
+          else toast(data.error || '操作失败');
+          return;
+        }
+        activePairSessionId = null;
+        closeModal('pairModal');
+        toast(accept ? '配对成功！' : '已取消/拒绝配对');
+        loadPeers();
+      } catch {
+        toast('配对请求网络失败');
+      }
+    }
+
+    async function sendFolderPathToPeer(peerId, folderInfo) {
+      const peer = (peersState.peers || []).find(p => p.peerId === peerId);
+      const taskId = `pdir-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      localUploads.set(taskId, {
+        name: `${folderInfo.name} → ${peer ? peer.name : '对方电脑'}`,
+        label: '↑ 直推文件夹',
+        loaded: 0,
+        total: folderInfo.totalBytes || 0,
+        speed: 0,
+        xhr: null,
+        indeterminate: true,
+        metaText: `正在流式传输 (${folderInfo.fileCount || 0} 个文件 · ${compressionMode.toUpperCase()})...`,
+      });
+      renderLocalUploads();
+      try {
+        const res = await fetch('/api/peers/send-folder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            peerId,
+            path: folderInfo.path,
+            compression: compressionMode,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || data.ok === false) {
+          toast(data.error || '发送文件夹失败');
+        } else {
+          toast(`已发送文件夹：${folderInfo.name}`);
+        }
+      } catch {
+        toast('发送文件夹请求失败');
+      } finally {
+        localUploads.delete(taskId);
+        renderLocalUploads();
+      }
+    }
+
+    async function sendExistingFileToPeer(peerId, fileId, fileName) {
+      const peer = (peersState.peers || []).find(p => p.peerId === peerId);
+      toast(`正在发送「${fileName}」给 ${peer ? peer.name : '对方电脑'}...`);
+      try {
+        const res = await fetch('/api/peers/send-file', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ peerId, fileId }),
+        });
+        const data = await res.json();
+        if (!res.ok || data.ok === false) toast(data.error || '发送失败');
+        else toast(`已直推「${fileName}」`);
+      } catch {
+        toast('直推请求失败');
+      }
+    }
+
+    function openFolderTargetModal(info) {
+      pendingLocalFolder = info;
+      document.getElementById('folderSummaryBox').innerHTML = `
+        <strong>${esc(info.name || info.path)}</strong>
+        <div class="folder-summary-meta">${esc(info.fileCount || 0)} 个文件 · ${fmtSize(info.totalBytes || 0)} · 压缩模式：${esc(compressionMode)}</div>`;
+
+      const paired = (peersState.peers || []).filter(p => p.paired);
+      const hint = document.getElementById('folderTargetHint');
+      const list = document.getElementById('folderTargetList');
+      if (!paired.length) {
+        hint.textContent = '当前尚未配对其他电脑。你可以先在下方「局域网在线电脑」完成配对，或改用浏览器上传到共享目录供手机打包下载。';
+        list.innerHTML = '';
+      } else {
+        hint.textContent = '请选择要直推的目标电脑（对方将零确认直接接收至 SharedFiles）：';
+        list.innerHTML = paired.map(p => `
+          <button type="button" class="btn ${p.online ? 'btn-tonal' : ''}" style="justify-content:space-between;width:100%;padding:12px 16px;" data-target-peer="${esc(p.peerId)}" ${p.online ? '' : 'disabled'}>
+            <span>${esc(p.name || p.host)} (${esc(p.host)}:${esc(p.port)})</span>
+            <span>${p.online ? '立即发送' : '离线'}</span>
+          </button>`).join('');
+      }
+      openModal('folderTargetModal');
+    }
+
+    document.getElementById('folderTargetList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-target-peer]');
+      if (!btn || !pendingLocalFolder) return;
+      const folder = pendingLocalFolder;
+      pendingLocalFolder = null;
+      closeModal('folderTargetModal');
+      sendFolderPathToPeer(btn.dataset.targetPeer, folder);
+    });
+
+    function openSendFilePeerModal(fileItem) {
+      pendingSendFile = fileItem;
+      document.getElementById('sendFileSummaryBox').innerHTML = `
+        <strong>${esc(fileItem.name)}</strong>
+        <div class="folder-summary-meta">${fmtSize(fileItem.size || 0)}</div>`;
+      const paired = (peersState.peers || []).filter(p => p.paired);
+      const list = document.getElementById('sendFileTargetList');
+      if (!paired.length) {
+        list.innerHTML = '<div class="empty">暂无已配对电脑</div>';
+      } else {
+        list.innerHTML = paired.map(p => `
+          <button type="button" class="btn ${p.online ? 'btn-tonal' : ''}" style="justify-content:space-between;width:100%;padding:12px 16px;" data-sendfile-peer="${esc(p.peerId)}" ${p.online ? '' : 'disabled'}>
+            <span>${esc(p.name || p.host)} (${esc(p.host)}:${esc(p.port)})</span>
+            <span>${p.online ? '直推发送' : '离线'}</span>
+          </button>`).join('');
+      }
+      openModal('sendFilePeerModal');
+    }
+
+    document.getElementById('sendFileTargetList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-sendfile-peer]');
+      if (!btn || !pendingSendFile) return;
+      const f = pendingSendFile;
+      pendingSendFile = null;
+      closeModal('sendFilePeerModal');
+      sendExistingFileToPeer(btn.dataset.sendfilePeer, f.id, f.name);
+    });
+
+    // Pending pairs click delegation
+    document.getElementById('pendingPairsBar').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-open-pair]');
+      if (!btn) return;
+      const p = (peersState.pendingPairs || []).find(x => x.sessionId === btn.dataset.openPair);
+      if (p) openPairModal(p);
+    });
+
+    // Peers card event delegation
+    document.getElementById('peersList').addEventListener('click', async (e) => {
+      const modeBtn = e.target.closest('[data-peer-mode]');
+      if (modeBtn) {
+        const peerId = modeBtn.dataset.peerMode;
+        const syncMode = modeBtn.dataset.mode;
+        const res = await fetch(`/api/peers/${encodeURIComponent(peerId)}/mode`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ syncMode }),
+        });
+        if (res.ok) {
+          toast('已更新同步模式');
+          loadPeers();
+        } else {
+          toast('更新同步模式失败');
+        }
+        return;
+      }
+
+      const pairBtn = e.target.closest('[data-peer-pair]');
+      if (pairBtn) {
+        const peerId = pairBtn.dataset.peerPair;
+        const res = await fetch('/api/peers/pair/request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ peerId }),
+        });
+        const data = await res.json();
+        if (!res.ok || data.ok === false) {
+          toast(data.error || '发起配对失败');
+        } else if (data.pair) {
+          openPairModal(data.pair);
+          loadPeers();
+        }
+        return;
+      }
+
+      const removeBtn = e.target.closest('[data-peer-remove]');
+      if (removeBtn) {
+        const peerId = removeBtn.dataset.peerRemove;
+        const res = await fetch(`/api/peers/${encodeURIComponent(peerId)}`, { method: 'DELETE' });
+        if (res.ok) {
+          toast('已移除 / 取消配对');
+          loadPeers();
+        } else {
+          toast('操作失败');
+        }
+        return;
+      }
+
+      const sendFolderBtn = e.target.closest('[data-peer-send-folder]');
+      if (sendFolderBtn) {
+        const peerId = sendFolderBtn.dataset.peerSendFolder;
+        toast('请在系统窗口中选择要发送的文件夹...');
+        try {
+          const pickRes = await fetch('/api/local/pick-folder', { method: 'POST' });
+          const info = await pickRes.json();
+          if (!info.ok) {
+            if (!info.cancelled) toast(info.error || '无法打开文件夹选择器');
+            return;
+          }
+          await sendFolderPathToPeer(peerId, info);
+        } catch {
+          toast('打开文件夹选择器失败');
+        }
+        return;
+      }
+
+      const sendFileBtn = e.target.closest('[data-peer-send-file]');
+      if (sendFileBtn) {
+        pendingUploadPeerId = sendFileBtn.dataset.peerSendFile;
+        document.getElementById('peerFileInput').click();
+      }
+    });
+
+    document.getElementById('peerFileInput').addEventListener('change', async (e) => {
+      const peerId = pendingUploadPeerId;
+      pendingUploadPeerId = null;
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (!peerId || !files.length) return;
+      for (const f of files) {
+        const uploaded = await uploadSingleFile(f);
+        if (uploaded && uploaded.id) {
+          await sendExistingFileToPeer(peerId, uploaded.id, uploaded.name || f.name);
+        }
+      }
+      loadFiles();
+    });
+
+    document.getElementById('manualPeerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('manualPeerInput');
+      const address = input.value.trim();
+      if (!address) return;
+      const res = await fetch('/api/peers/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ address }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.ok === false) {
+        toast(data.error || '添加失败，请检查 IP:端口 格式');
+      } else {
+        input.value = '';
+        toast('已添加电脑');
+        loadPeers();
+      }
+    });
+
+    document.getElementById('refreshPeersBtn').addEventListener('click', () => {
+      loadPeers();
+      toast('已刷新在线电脑列表');
+    });
+
+    // ── Core Button Events ──
+    document.getElementById('copyUrlBtn').addEventListener('click', () => copyText(mobileUrl));
+
+    document.getElementById('updateBtn').addEventListener('click', async () => {
       const btn = document.getElementById('updateBtn');
       const old = btn.textContent;
       btn.textContent = '检查中...';
@@ -583,8 +1757,9 @@
         btn.textContent = old;
         btn.disabled = false;
       }
-    };
-    document.getElementById('audioToggleBtn').onclick = async () => {
+    });
+
+    document.getElementById('audioToggleBtn').addEventListener('click', async () => {
       const res = await fetch('/api/audio/toggle', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -592,8 +1767,9 @@
       });
       const data = await res.json();
       updateAudioUI(data.audio);
-    };
-    document.getElementById('deviceSelect').onchange = async (e) => {
+    });
+
+    document.getElementById('deviceSelect').addEventListener('change', async (e) => {
       const res = await fetch('/api/audio/device', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -602,8 +1778,9 @@
       const data = await res.json();
       updateAudioUI(data.audio);
       toast('已切换音频采集设备');
-    };
-    document.getElementById('sendClipBtn').onclick = async () => {
+    });
+
+    async function submitClipText() {
       const input = document.getElementById('clipInput');
       const text = input.value.trim();
       if (!text) return;
@@ -613,26 +1790,67 @@
         body: JSON.stringify({ text, source: 'pc' }),
       });
       input.value = '';
-      toast('已推送至手机');
-    };
-    document.getElementById('clearClipBtn').onclick = async () => {
+      toast('已推送至手机与已配对电脑');
+    }
+    document.getElementById('sendClipBtn').addEventListener('click', submitClipText);
+    document.getElementById('clipInput').addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        submitClipText();
+      }
+    });
+
+    document.getElementById('clearClipBtn').addEventListener('click', async () => {
       await fetch('/api/clipboard/clear', { method: 'POST' });
-    };
-    document.getElementById('openFolderBtn').onclick = () => fetch('/api/files/open-folder', { method: 'POST' });
+    });
+
+    document.getElementById('openFolderBtn').addEventListener('click', () => {
+      fetch('/api/files/open-folder', { method: 'POST' });
+    });
+
+    document.getElementById('pickFolderBtn').addEventListener('click', async () => {
+      toast('请在系统窗口中选择文件夹...');
+      try {
+        const res = await fetch('/api/local/pick-folder', { method: 'POST' });
+        const info = await res.json();
+        if (!info.ok) {
+          if (!info.cancelled) toast(info.error || '打开文件夹选择器失败');
+          return;
+        }
+        openFolderTargetModal(info);
+      } catch {
+        toast('打开文件夹选择器失败');
+      }
+    });
 
     const fileInput = document.getElementById('fileInput');
+    const folderInput = document.getElementById('folderInput');
     const dropzone = document.getElementById('dropzone');
-    document.getElementById('pickFileBtn').onclick = () => fileInput.click();
-    dropzone.onclick = () => fileInput.click();
-    fileInput.onchange = () => { uploadFiles(fileInput.files); fileInput.value = ''; };
-    dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add('dragover'); };
-    dropzone.ondragleave = () => dropzone.classList.remove('dragover');
-    dropzone.ondrop = (e) => {
+    document.getElementById('pickFileBtn').addEventListener('click', () => fileInput.click());
+    document.getElementById('shareFolderWebBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      folderInput.click();
+    });
+    dropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      uploadFiles(fileInput.files);
+      fileInput.value = '';
+    });
+    folderInput.addEventListener('change', () => {
+      if (folderInput.files && folderInput.files.length) {
+        uploadFolderViaTar(folderInput.files);
+      }
+      folderInput.value = '';
+    });
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
       e.preventDefault();
       dropzone.classList.remove('dragover');
       uploadFiles(e.dataTransfer.files);
-    };
+    });
 
+    // ── Realtime WebSocket ──
     function connectWS() {
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
       const ws = new WebSocket(`${proto}//${location.host}/ws`);
@@ -646,6 +1864,32 @@
           else if (msg.type === 'transfer_stats') updateTransferStats(msg);
           else if (msg.type === 'clipboard' || msg.type === 'clipboard_cleared') loadClipboard();
           else if (msg.type === 'files_updated') { loadFiles(); loadInfo(); }
+          else if (msg.type === 'file_received') {
+            const name = msg.name || '文件';
+            const srcLabel = msg.source === 'phone' ? '手机' : (msg.source && String(msg.source).startsWith('peer') ? '对端' : '');
+            if (msg.isDir) {
+              toast(`已收到${srcLabel}文件夹：${name}（${msg.fileCount || 0} 项）`);
+            } else {
+              const sizeStr = typeof msg.size === 'number' ? `（${fmtSize(msg.size)}）` : '';
+              toast(`已收到${srcLabel}文件：${name}${sizeStr}`);
+            }
+          } else if (msg.type === 'transfer_complete') {
+            if (msg.direction === 'download' && msg.name) {
+              toast(`下载完成：${msg.name}`);
+            }
+          }
+          else if (msg.type === 'peers_updated') loadPeers();
+          else if (msg.type === 'pair_request' && msg.pair) {
+            loadPeers();
+            openPairModal(msg.pair);
+          } else if (msg.type === 'pair_resolved') {
+            if (activePairSessionId && msg.sessionId === activePairSessionId) {
+              activePairSessionId = null;
+              closeModal('pairModal');
+            }
+            toast(msg.accepted ? '配对成功！' : '配对已取消或被拒绝');
+            loadPeers();
+          }
         } catch {}
       };
       ws.onclose = () => {
@@ -655,9 +1899,17 @@
       };
     }
 
+    document.addEventListener('click', (e) => {
+      const link = e.target.closest('a[data-dl-name]');
+      if (!link) return;
+      const name = link.dataset.dlName || '文件';
+      toast(link.dataset.dlDir === '1' ? `正在打包下载：${name}` : `已开始下载：${name}`);
+    });
+
     loadInfo();
     loadClipboard();
     loadFiles();
+    loadPeers();
     connectWS();
   </script>
 </body>

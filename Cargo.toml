@@ -1,6 +1,6 @@
 [package]
 name = "lan-toolbox"
-version = "2.0.0"
+version = "2.1.2"
 edition = "2024"
 description = "Lightweight LAN toolbox: instant clipboard sync, unlimited file transfer with live speeds, and low-latency audio streaming."
 
@@ -16,25 +16,32 @@ futures-util = "0.3.34"
 http = "1.6.0"
 local-ip-address = "0.6.15"
 percent-encoding = "2.3.2"
+png = "0.18.1"
 qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["native-tls", "json", "stream"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+sha2 = "0.11.3"
+tar = "0.4.47"
 tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "net", "io-util", "fs", "sync", "time", "signal"] }
 tokio-util = { version = "0.7.20", features = ["io"] }
 uuid = { version = "1.30.0", features = ["v4"] }
+zstd = "0.14.6"
 
 [target.'cfg(windows)'.dependencies]
 tao = "0.38.0"
 wry = "0.58.2"
 windows = { version = "0.62.2", features = [
     "Win32_Foundation",
+    "Win32_Graphics_Gdi",
     "Win32_Storage_FileSystem",
+    "Win32_System_Com",
     "Win32_System_DataExchange",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
     "Win32_System_Threading",
     "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ] }
 

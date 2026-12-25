@@ -3,7 +3,10 @@
 mod audio;
 mod clipboard;
 mod core;
+mod dialog;
+mod folder_stream;
 mod net_services;
+mod peers;
 mod state;
 mod updater;
 mod web;
@@ -14,12 +17,16 @@ use crate::core::{
     find_free_port, get_app_dir, get_hostname, get_primary_ip, get_shared_dir,
 };
 use crate::state::AppState;
+use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
 
 struct CliArgs {
     http_port: u16,
     tcp_port: u16,
+    discover_port: u16,
     device_index: Option<usize>,
+    data_dir: Option<PathBuf>,
     browser: bool,
     headless: bool,
 }
@@ -27,7 +34,9 @@ struct CliArgs {
 fn parse_args() -> CliArgs {
     let mut http_port = DEFAULT_HTTP_PORT;
     let mut tcp_port = DEFAULT_TCP_PORT;
+    let mut discover_port = DEFAULT_DISCOVER_PORT;
     let mut device_index = None;
+    let mut data_dir = None;
     let mut browser = false;
     let mut headless = false;
 
@@ -48,11 +57,25 @@ fn parse_args() -> CliArgs {
                     tcp_port = p;
                 }
             }
+            "--discover-port" => {
+                if let Some(v) = it.next()
+                    && let Ok(p) = v.parse::<u16>()
+                {
+                    discover_port = p;
+                }
+            }
             "-d" | "--device" => {
                 if let Some(v) = it.next()
                     && let Ok(d) = v.parse::<usize>()
                 {
                     device_index = Some(d);
+                }
+            }
+            "--data-dir" => {
+                if let Some(v) = it.next()
+                    && !v.trim().is_empty()
+                {
+                    data_dir = Some(PathBuf::from(v));
                 }
             }
             "--browser" => browser = true,
@@ -64,7 +87,9 @@ fn parse_args() -> CliArgs {
     CliArgs {
         http_port,
         tcp_port,
+        discover_port,
         device_index,
+        data_dir,
         browser,
         headless,
     }
@@ -99,26 +124,29 @@ fn open_default_browser(url: &str) {
 fn spawn_backend(
     http_port: u16,
     tcp_port: u16,
+    discover_port: u16,
     device_index: Option<usize>,
+    data_dir_opt: Option<PathBuf>,
 ) -> Result<Arc<AppState>, String> {
-    let app_dir = get_app_dir();
-    let shared_dir = get_shared_dir(&app_dir);
+    let data_dir = data_dir_opt.unwrap_or_else(get_app_dir);
+    let _ = std::fs::create_dir_all(&data_dir);
+    let shared_dir = get_shared_dir(&data_dir);
     let hostname = get_hostname();
 
     let audio_hub = AudioClientHub::default();
     let audio = AudioEngine::new(audio_hub.clone());
     let state = AppState::new(
+        data_dir,
         hostname,
         http_port,
         tcp_port,
-        DEFAULT_DISCOVER_PORT,
+        discover_port,
         shared_dir,
         audio_hub,
         Arc::clone(&audio),
     );
     audio.start(device_index);
 
-    clipboard::spawn_clipboard_watcher(Arc::clone(&state));
     net_services::spawn_discovery_responder(Arc::clone(&state));
 
     let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
@@ -139,6 +167,9 @@ fn spawn_backend(
             };
 
             rt.block_on(async move {
+                server_state
+                    .peers
+                    .set_runtime_handle(tokio::runtime::Handle::current());
                 let listener = match tokio::net::TcpListener::bind(("0.0.0.0", http_port)).await {
                     Ok(l) => l,
                     Err(e) => {
@@ -151,10 +182,12 @@ fn spawn_backend(
                 let router = web::build_router(Arc::clone(&server_state));
                 let tcp_state = Arc::clone(&server_state);
                 let bcast_state = Arc::clone(&server_state);
+                let peer_ws_state = Arc::clone(&server_state);
                 let stop_state = Arc::clone(&server_state);
 
                 let tcp_task = tokio::spawn(net_services::run_tcp_audio_server(tcp_state));
                 let bcast_task = tokio::spawn(net_services::run_periodic_broadcaster(bcast_state));
+                let peer_ws_task = tokio::spawn(peers::run_peer_ws_connector(peer_ws_state));
 
                 let shutdown = async move {
                     while !stop_state.is_stopping() {
@@ -162,12 +195,16 @@ fn spawn_backend(
                     }
                 };
 
-                let _ = axum::serve(listener, router)
-                    .with_graceful_shutdown(shutdown)
-                    .await;
+                let _ = axum::serve(
+                    listener,
+                    router.into_make_service_with_connect_info::<SocketAddr>(),
+                )
+                .with_graceful_shutdown(shutdown)
+                .await;
 
                 tcp_task.abort();
                 bcast_task.abort();
+                peer_ws_task.abort();
             });
         })
         .map_err(|e| format!("启动后台服务线程失败: {e}"))?;
@@ -176,7 +213,48 @@ fn spawn_backend(
         .recv_timeout(std::time::Duration::from_secs(8))
         .map_err(|_| "后台服务启动超时".to_string())??;
 
+    // Start Win32 clipboard listener only after Tokio runtime handle is registered.
+    clipboard::spawn_clipboard_watcher(Arc::clone(&state));
+
     Ok(state)
+}
+
+#[cfg(windows)]
+fn load_window_icon() -> Option<tao::window::Icon> {
+    const ICON_PNG: &[u8] = include_bytes!("../assets/icon_rounded.png");
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(ICON_PNG));
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = decoder.read_info().ok()?;
+    let buf_len = reader.output_buffer_size()?;
+    let mut buf = vec![0u8; buf_len];
+    let info = reader.next_frame(&mut buf).ok()?;
+    let raw = &buf[..info.buffer_size()];
+    let rgba = match info.color_type {
+        png::ColorType::Rgba => raw.to_vec(),
+        png::ColorType::Rgb => {
+            let mut out = Vec::with_capacity((info.width * info.height * 4) as usize);
+            for px in raw.chunks_exact(3) {
+                out.extend_from_slice(&[px[0], px[1], px[2], 255]);
+            }
+            out
+        }
+        png::ColorType::GrayscaleAlpha => {
+            let mut out = Vec::with_capacity((info.width * info.height * 4) as usize);
+            for px in raw.chunks_exact(2) {
+                out.extend_from_slice(&[px[0], px[0], px[0], px[1]]);
+            }
+            out
+        }
+        png::ColorType::Grayscale => {
+            let mut out = Vec::with_capacity((info.width * info.height * 4) as usize);
+            for &g in raw {
+                out.extend_from_slice(&[g, g, g, 255]);
+            }
+            out
+        }
+        _ => return None,
+    };
+    tao::window::Icon::from_rgba(rgba, info.width, info.height).ok()
 }
 
 #[cfg(windows)]
@@ -192,12 +270,13 @@ fn run_webview_window(pc_url: &str, state: Arc<AppState>) -> Result<(), String> 
         .with_title("LAN Toolbox · 局域网工具箱")
         .with_inner_size(LogicalSize::new(1080.0, 740.0))
         .with_min_inner_size(LogicalSize::new(820.0, 580.0))
+        .with_window_icon(load_window_icon())
         .build(&event_loop)
         .map_err(|e| format!("创建窗口失败: {e}"))?;
 
     let _webview = WebViewBuilder::new()
         .with_url(pc_url)
-        .with_background_color((7, 11, 20, 255))
+        .with_background_color((248, 250, 253, 255))
         .build(&window)
         .map_err(|e| format!("初始化 WebView2 失败: {e}"))?;
 
@@ -256,7 +335,13 @@ fn main() {
         }
     };
 
-    let state = match spawn_backend(http_port, tcp_port, args.device_index) {
+    let state = match spawn_backend(
+        http_port,
+        tcp_port,
+        args.discover_port,
+        args.device_index,
+        args.data_dir,
+    ) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("[错误] {e}");
@@ -287,4 +372,14 @@ fn main() {
 
     open_default_browser(&pc_url);
     wait_until_ctrl_c(state);
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_load_window_icon_decodes_rounded_png() {
+        assert!(load_window_icon().is_some());
+    }
 }

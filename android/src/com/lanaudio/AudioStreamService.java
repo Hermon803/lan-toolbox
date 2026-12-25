@@ -184,7 +184,7 @@ public class AudioStreamService extends Service {
         } catch (Exception ignored) {
         }
         try {
-            if (wifiLock != null && !wifiLock.isHeld()) {
+            if (wifiLock != null && wifiLock.isHeld()) {
                 wifiLock.release();
             }
         } catch (Exception ignored) {

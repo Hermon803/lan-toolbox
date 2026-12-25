@@ -14,9 +14,12 @@ dist/
 
 # Runtime user data
 SharedFiles/
+peers.json
+peers.json.tmp
 _lan_toolbox_update.bat
 *.exe.new
 *.part
+*.part_dir
 
 # Android build artifacts & local signing keys
 android/*.apk

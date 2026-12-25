@@ -17,6 +17,8 @@ pub const CHUNK_FRAMES: usize = 256;
 pub const MAX_WS_QUEUE: usize = 12;
 pub const MAX_TCP_QUEUE: usize = 8;
 pub const MAX_CLIPBOARD_HISTORY: usize = 30;
+pub const MAX_CLIPBOARD_IMAGE_BYTES: usize = 20 * 1024 * 1024; // 剪贴板截图上限 20MB
+pub const MAX_CLIPBOARD_IMAGE_HISTORY: usize = 8; // 内存最多缓存 8 张截图
 pub const DISK_RESERVE_BYTES: u64 = 200 * 1024 * 1024; // 预留 200MB 安全空间
 pub const UPLOAD_IO_BUF: usize = 1024 * 1024; // 1MB 分块异步写盘缓冲
 pub const DOWNLOAD_IO_BUF: usize = 1024 * 1024; // 1MB 流式发送缓冲
@@ -219,6 +221,87 @@ pub fn normalize_clipboard_text(text: &str) -> String {
     text.replace("\r\n", "\n").replace('\r', "\n")
 }
 
+pub fn sha256_hex(data: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    let hash = Sha256::digest(data);
+    let mut out = String::with_capacity(64);
+    for b in hash {
+        use std::fmt::Write;
+        let _ = write!(&mut out, "{b:02x}");
+    }
+    out
+}
+
+pub fn sha256_text_hex(text: &str) -> String {
+    let norm = normalize_clipboard_text(text);
+    sha256_hex(norm.as_bytes())
+}
+
+pub fn constant_time_eq(a: &str, b: &str) -> bool {
+    let ab = a.as_bytes();
+    let bb = b.as_bytes();
+    if ab.len() != bb.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in ab.iter().zip(bb.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+pub fn make_secure_token() -> String {
+    format!(
+        "{}{}",
+        uuid::Uuid::new_v4().simple(),
+        uuid::Uuid::new_v4().simple()
+    )
+}
+
+pub fn generate_pairing_code() -> String {
+    // Rejection sampling avoids modulo bias over u32 -> 0..1_000_000
+    const LIMIT: u32 = (u32::MAX / 1_000_000) * 1_000_000;
+    loop {
+        let u = uuid::Uuid::new_v4();
+        let b = u.as_bytes();
+        let val = u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+        if val < LIMIT {
+            return format!("{:06}", val % 1_000_000);
+        }
+    }
+}
+
+pub fn is_safe_id(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 64
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+pub fn base64_encode(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((n >> 12) & 0x3f) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[((n >> 6) & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(n & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
 pub fn is_allowed_update_url(url: &str) -> bool {
     let trimmed = url.trim();
     trimmed.starts_with("https://github.com/")
@@ -331,6 +414,12 @@ pub struct SharedFile {
     pub size: u64,
     pub source: String,
     pub created_at: f64,
+    #[serde(rename = "isDir", default)]
+    pub is_dir: bool,
+    #[serde(rename = "fileCount", default)]
+    pub file_count: u64,
+    #[serde(rename = "totalBytes", default)]
+    pub total_bytes: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -339,6 +428,16 @@ pub struct ClipboardItem {
     pub text: String,
     pub source: String,
     pub created_at: f64,
+    pub kind: String, // "text" | "image"
+    pub mime: String, // "text/plain;charset=utf-8" | "image/png"
+    #[serde(rename = "contentHash")]
+    pub content_hash: String,
+    #[serde(rename = "originDeviceId")]
+    pub origin_device_id: String,
+    #[serde(rename = "imageId", skip_serializing_if = "Option::is_none")]
+    pub image_id: Option<String>,
+    #[serde(rename = "imageSize", skip_serializing_if = "Option::is_none")]
+    pub image_size: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -560,5 +659,31 @@ mod tests {
         assert!(encoded.contains(".mp4"));
         assert!(!encoded.contains(' '));
         assert!(encoded.contains("%20"));
+    }
+
+    #[test]
+    fn test_sha256_and_helpers() {
+        assert_eq!(
+            sha256_hex(b"hello"),
+            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+        );
+        assert_eq!(sha256_text_hex("a\r\nb\rc"), sha256_text_hex("a\nb\nc"));
+        assert!(constant_time_eq("123456", "123456"));
+        assert!(!constant_time_eq("123456", "123457"));
+        assert!(!constant_time_eq("12345", "123456"));
+
+        let code = generate_pairing_code();
+        assert_eq!(code.len(), 6);
+        assert!(code.bytes().all(|b| b.is_ascii_digit()));
+
+        let tok = make_secure_token();
+        assert_eq!(tok.len(), 64);
+        assert!(is_safe_id(&tok));
+        assert!(!is_safe_id("../evil"));
+        assert!(!is_safe_id(""));
+
+        assert_eq!(base64_encode(b"Man"), "TWFu");
+        assert_eq!(base64_encode(b"Ma"), "TWE=");
+        assert_eq!(base64_encode(b"M"), "TQ==");
     }
 }

@@ -114,6 +114,17 @@ impl AudioEngine {
     }
 }
 
+#[cfg(any(windows, test))]
+fn is_transient_audio_error(err: &cpal::Error) -> bool {
+    match err.kind() {
+        cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied => true,
+        _ => {
+            let msg = err.to_string().to_ascii_lowercase();
+            msg.contains("xrun") || msg.contains("underrun") || msg.contains("overrun")
+        }
+    }
+}
+
 #[cfg(windows)]
 fn run_audio_worker(
     shared: Arc<Mutex<AudioShared>>,
@@ -191,7 +202,24 @@ fn run_audio_worker(
         let sample_format = default_cfg.sample_format();
 
         let err_shared = Arc::clone(&shared);
-        let err_fn = move |err| {
+        let last_transient_log = Arc::new(Mutex::new(Option::<Instant>::None));
+        let err_fn = move |err: cpal::Error| {
+            if is_transient_audio_error(&err) {
+                let should_log = last_transient_log
+                    .lock()
+                    .map(|mut last| match *last {
+                        Some(prev) if prev.elapsed().as_secs() < 5 => false,
+                        _ => {
+                            *last = Some(Instant::now());
+                            true
+                        }
+                    })
+                    .unwrap_or(false);
+                if should_log {
+                    eprintln!("[audio] transient warning (ignored): {err}");
+                }
+                return;
+            }
             if let Ok(mut s) = err_shared.lock() {
                 s.running = false;
                 s.peak = 0.0;
@@ -229,7 +257,15 @@ fn run_audio_worker(
                 }
                 if last_peak_at.elapsed().as_millis() >= 80 {
                     if let Ok(mut st) = shared_cb.lock() {
-                        st.peak = local_peak.min(1.0);
+                        if st.enabled {
+                            st.peak = local_peak.min(1.0);
+                            if st.error.is_some() {
+                                st.error = None;
+                            }
+                            if !st.running {
+                                st.running = true;
+                            }
+                        }
                     }
                     local_peak = 0.0;
                     last_peak_at = Instant::now();
@@ -372,5 +408,33 @@ fn run_audio_worker(
             AudioCmd::Stop => {}
             AudioCmd::Shutdown => break,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_transient_audio_errors_ignored() {
+        assert!(is_transient_audio_error(&cpal::Error::new(
+            cpal::ErrorKind::Xrun
+        )));
+        assert!(is_transient_audio_error(&cpal::Error::with_message(
+            cpal::ErrorKind::BackendError,
+            "A buffer underrun or overrun occurred."
+        )));
+        assert!(is_transient_audio_error(&cpal::Error::new(
+            cpal::ErrorKind::RealtimeDenied
+        )));
+        assert!(!is_transient_audio_error(&cpal::Error::new(
+            cpal::ErrorKind::DeviceNotAvailable
+        )));
+        assert!(!is_transient_audio_error(&cpal::Error::new(
+            cpal::ErrorKind::StreamInvalidated
+        )));
+        assert!(!is_transient_audio_error(&cpal::Error::new(
+            cpal::ErrorKind::DeviceChanged
+        )));
     }
 }

@@ -1,7 +1,7 @@
 use crate::core::{APP_VERSION, DISCOVER_REQ, ENC_PCM_FLOAT32, MAGIC};
 use crate::state::AppState;
-use serde_json::json;
-use std::net::{Ipv4Addr, SocketAddrV4, UdpSocket};
+use serde_json::{Value, json};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
@@ -12,6 +12,7 @@ pub fn spawn_discovery_responder(state: Arc<AppState>) {
     let port = state.discover_port;
     let payload = json!({
         "magic": "LAUD",
+        "deviceId": state.device_id,
         "name": state.hostname,
         "tcpPort": state.tcp_port,
         "httpPort": state.http_port,
@@ -26,14 +27,33 @@ pub fn spawn_discovery_responder(state: Arc<AppState>) {
             let Ok(sock) = UdpSocket::bind(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, port)) else {
                 return;
             };
+            let _ = sock.set_broadcast(true);
             let _ = sock.set_read_timeout(Some(Duration::from_millis(500)));
-            let mut buf = [0u8; 256];
+            let bcast_addr = SocketAddrV4::new(Ipv4Addr::BROADCAST, port);
+
+            // 启动时主动广播信标 + 发送发现探测
+            let _ = sock.send_to(&payload, bcast_addr);
+            let _ = sock.send_to(DISCOVER_REQ, bcast_addr);
+            let mut last_beacon = Instant::now();
+            let mut last_probe = Instant::now();
+            let mut buf = [0u8; 2048];
+
             while !state.is_stopping() {
+                if last_beacon.elapsed() >= Duration::from_secs(5) {
+                    let _ = sock.send_to(&payload, bcast_addr);
+                    last_beacon = Instant::now();
+                }
+                if last_probe.elapsed() >= Duration::from_secs(15) {
+                    let _ = sock.send_to(DISCOVER_REQ, bcast_addr);
+                    last_probe = Instant::now();
+                }
                 match sock.recv_from(&mut buf) {
                     Ok((len, addr)) => {
                         let req = buf[..len].trim_ascii();
                         if req == DISCOVER_REQ {
                             let _ = sock.send_to(&payload, addr);
+                        } else if let Ok(val) = serde_json::from_slice::<Value>(req) {
+                            handle_discovery_beacon(&state, &val, addr);
                         }
                     }
                     Err(e)
@@ -51,6 +71,55 @@ pub fn spawn_discovery_responder(state: Arc<AppState>) {
             }
         })
         .ok();
+}
+
+fn handle_discovery_beacon(state: &AppState, val: &Value, addr: SocketAddr) {
+    if val.get("magic").and_then(|v| v.as_str()) != Some("LAUD") {
+        return;
+    }
+    let Some(peer_id) = val
+        .get("deviceId")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+    else {
+        return;
+    };
+    if peer_id == state.device_id {
+        return;
+    }
+    let http_port = val
+        .get("httpPort")
+        .and_then(|v| v.as_u64())
+        .and_then(|n| u16::try_from(n).ok())
+        .unwrap_or(0);
+    if http_port == 0 {
+        return;
+    }
+    let tcp_port = val
+        .get("tcpPort")
+        .and_then(|v| v.as_u64())
+        .and_then(|n| u16::try_from(n).ok())
+        .unwrap_or(0);
+    let name = val
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let version = val
+        .get("version")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let host = match addr.ip() {
+        IpAddr::V4(v4) => v4.to_string(),
+        IpAddr::V6(v6) => v6
+            .to_ipv4_mapped()
+            .map(|v4| v4.to_string())
+            .unwrap_or_else(|| v6.to_string()),
+    };
+    state
+        .peers
+        .record_discovered(peer_id.to_string(), name, host, http_port, tcp_port, version);
 }
 
 pub async fn run_tcp_audio_server(state: Arc<AppState>) -> std::io::Result<()> {

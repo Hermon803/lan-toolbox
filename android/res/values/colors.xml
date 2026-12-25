@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material Design 3 Light Tonal Palette (matching web UI) -->
+    <color name="md_bg">#F8FAFD</color>
+    <color name="md_surface">#FFFFFF</color>
+    <color name="md_surface_container">#F0F4F9</color>
+    <color name="md_surface_container_high">#E9EEF6</color>
+
+    <color name="md_primary">#0B57D0</color>
+    <color name="md_on_primary">#FFFFFF</color>
+    <color name="md_primary_container">#D3E3FD</color>
+    <color name="md_on_primary_container">#041E49</color>
+    <color name="md_primary_ripple">#330B57D0</color>
+    <color name="md_on_primary_ripple">#33FFFFFF</color>
+
+    <color name="md_secondary_container">#C2E7FF</color>
+    <color name="md_on_secondary_container">#001D35</color>
+
+    <color name="md_success">#146C2E</color>
+    <color name="md_success_container">#C4EED0</color>
+
+    <color name="md_warning">#8D4E00</color>
+    <color name="md_warning_container">#FFEBCC</color>
+
+    <color name="md_error">#B3261E</color>
+    <color name="md_on_error">#FFFFFF</color>
+    <color name="md_error_container">#F9DEDC</color>
+
+    <color name="md_on_surface">#1F1F1F</color>
+    <color name="md_on_surface_variant">#444746</color>
+    <color name="md_outline">#C4C7C5</color>
+    <color name="md_outline_variant">#E1E3E1</color>
+    <color name="md_hint">#747775</color>
+</resources>

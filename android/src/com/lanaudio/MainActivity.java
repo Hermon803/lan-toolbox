@@ -3,22 +3,32 @@ package com.lanaudio;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.media.MediaScannerConnection;
 import android.net.DhcpInfo;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.PowerManager;
+import android.provider.MediaStore;
 import android.provider.Settings;
+import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.RadioGroup;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -26,6 +36,8 @@ import android.widget.Toast;
 
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -35,6 +47,7 @@ import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,9 +62,17 @@ public class MainActivity extends Activity implements
     private static final String KEY_HTTP_PORT = "http_port";
     private static final String KEY_LATENCY = "latency";
     private static final String KEY_VOLUME = "volume";
+    private static final String KEY_SYNC_ENABLED = "sync_enabled";
 
     private static final int DISCOVER_PORT = 8082;
     private static final String DISCOVER_REQ = "LAUD_DISCOVER";
+    private static final int REQ_POST_NOTIF = 100;
+    private static final int REQ_WRITE_STORAGE = 101;
+
+    private static final int COLOR_SUCCESS = Color.parseColor("#146C2E");
+    private static final int COLOR_WARNING = Color.parseColor("#8D4E00");
+    private static final int COLOR_NEUTRAL = Color.parseColor("#444746");
+    private static final int COLOR_ON_SURFACE = Color.parseColor("#1F1F1F");
 
     private EditText hostInput;
     private EditText portInput;
@@ -59,9 +80,17 @@ public class MainActivity extends Activity implements
     private Button discoverBtn;
     private Button toggleBtn;
     private Button syncToggleBtn;
+    private Button copyLatestBtn;
+    private Button openImageBtn;
     private TextView statusText;
+    private TextView audioStatusText;
     private TextView syncStatusText;
+    private TextView syncErrorText;
     private TextView latestClipText;
+    private LinearLayout clipImageContainer;
+    private ImageView latestClipImage;
+    private TextView clipImageMeta;
+    private TextView latestTextSubPreview;
     private TextView speedBanner;
     private TextView volLabel;
     private SeekBar volSeek;
@@ -69,6 +98,9 @@ public class MainActivity extends Activity implements
     private TextView statFormat;
     private TextView statRate;
     private SharedPreferences prefs;
+
+    private final Map<String, Uri> savedImageUris = new HashMap<>();
+    private String pendingSaveImageId = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -84,11 +116,18 @@ public class MainActivity extends Activity implements
         Button openWebBtn = findViewById(R.id.openWebBtn);
         toggleBtn = findViewById(R.id.toggleBtn);
         syncToggleBtn = findViewById(R.id.syncToggleBtn);
-        Button copyLatestBtn = findViewById(R.id.copyLatestBtn);
+        copyLatestBtn = findViewById(R.id.copyLatestBtn);
         Button pushClipBtn = findViewById(R.id.pushClipBtn);
         statusText = findViewById(R.id.statusText);
+        audioStatusText = findViewById(R.id.audioStatusText);
         syncStatusText = findViewById(R.id.syncStatusText);
+        syncErrorText = findViewById(R.id.syncErrorText);
         latestClipText = findViewById(R.id.latestClipText);
+        clipImageContainer = findViewById(R.id.clipImageContainer);
+        latestClipImage = findViewById(R.id.latestClipImage);
+        clipImageMeta = findViewById(R.id.clipImageMeta);
+        latestTextSubPreview = findViewById(R.id.latestTextSubPreview);
+        openImageBtn = findViewById(R.id.openImageBtn);
         speedBanner = findViewById(R.id.speedBanner);
         volLabel = findViewById(R.id.volLabel);
         volSeek = findViewById(R.id.volSeek);
@@ -96,6 +135,7 @@ public class MainActivity extends Activity implements
         statFormat = findViewById(R.id.statFormat);
         statRate = findViewById(R.id.statRate);
         Button batteryBtn = findViewById(R.id.batteryBtn);
+        Button keepAliveGuideBtn = findViewById(R.id.keepAliveGuideBtn);
 
         hostInput.setText(prefs.getString(KEY_HOST, ""));
         portInput.setText(prefs.getString(KEY_PORT, "8081"));
@@ -140,16 +180,50 @@ public class MainActivity extends Activity implements
 
         syncToggleBtn.setOnClickListener(v -> {
             if (ToolboxSyncService.isRunning) {
+                prefs.edit().putBoolean(KEY_SYNC_ENABLED, false).apply();
                 stopSyncService();
             } else {
+                prefs.edit().putBoolean(KEY_SYNC_ENABLED, true).apply();
                 startSyncService();
             }
         });
 
-        copyLatestBtn.setOnClickListener(v -> copyText(ToolboxSyncService.latestPcClip));
+        copyLatestBtn.setOnClickListener(v -> {
+            if (!ToolboxSyncService.latestPcClip.isEmpty()) {
+                copyText(ToolboxSyncService.latestPcClip);
+                if (!ToolboxSyncService.latestPcTextId.isEmpty()) {
+                    ToolboxSyncService.lastForegroundCopiedTextId = ToolboxSyncService.latestPcTextId;
+                }
+            } else if ("image".equals(ToolboxSyncService.latestClipKind) && !ToolboxSyncService.latestImageId.isEmpty()) {
+                Toast.makeText(this, "当前最新为截图，请点击「打开/保存截图」", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "暂无可复制内容", Toast.LENGTH_SHORT).show();
+            }
+        });
         latestClipText.setOnClickListener(v -> {
             if (!ToolboxSyncService.latestPcClip.isEmpty()) {
                 copyText(ToolboxSyncService.latestPcClip);
+                if (!ToolboxSyncService.latestPcTextId.isEmpty()) {
+                    ToolboxSyncService.lastForegroundCopiedTextId = ToolboxSyncService.latestPcTextId;
+                }
+            }
+        });
+        latestTextSubPreview.setOnClickListener(v -> {
+            if (!ToolboxSyncService.latestPcClip.isEmpty()) {
+                copyText(ToolboxSyncService.latestPcClip);
+                if (!ToolboxSyncService.latestPcTextId.isEmpty()) {
+                    ToolboxSyncService.lastForegroundCopiedTextId = ToolboxSyncService.latestPcTextId;
+                }
+            }
+        });
+        openImageBtn.setOnClickListener(v -> {
+            if (!ToolboxSyncService.latestImageId.isEmpty()) {
+                openOrSaveScreenshot(ToolboxSyncService.latestImageId);
+            }
+        });
+        latestClipImage.setOnClickListener(v -> {
+            if (!ToolboxSyncService.latestImageId.isEmpty()) {
+                openOrSaveScreenshot(ToolboxSyncService.latestImageId);
             }
         });
         pushClipBtn.setOnClickListener(v -> pushPhoneClipboardToPc());
@@ -163,6 +237,7 @@ public class MainActivity extends Activity implements
         });
 
         batteryBtn.setOnClickListener(v -> openBatteryOptimizationSettings());
+        keepAliveGuideBtn.setOnClickListener(v -> showKeepAliveGuideDialog());
 
         requestNotificationPermissionIfNeeded();
         handleClipboardIntent(getIntent());
@@ -171,6 +246,7 @@ public class MainActivity extends Activity implements
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        setIntent(intent);
         handleClipboardIntent(intent);
     }
 
@@ -179,7 +255,30 @@ public class MainActivity extends Activity implements
         String text = intent.getStringExtra(ClipboardCopyReceiver.EXTRA_TEXT);
         if (text != null && !text.isEmpty()) {
             copyText(text);
+            if (!ToolboxSyncService.latestPcTextId.isEmpty() && text.equals(ToolboxSyncService.latestPcClip)) {
+                ToolboxSyncService.lastForegroundCopiedTextId = ToolboxSyncService.latestPcTextId;
+            }
             intent.removeExtra(ClipboardCopyReceiver.EXTRA_TEXT);
+        }
+        String imageId = intent.getStringExtra(ToolboxSyncService.EXTRA_IMAGE_ID);
+        if (ToolboxSyncService.isSafeImageId(imageId)) {
+            long imageSize = intent.getLongExtra(ToolboxSyncService.EXTRA_IMAGE_SIZE, 0);
+            boolean autoSave = intent.getBooleanExtra(ToolboxSyncService.EXTRA_AUTO_SAVE_IMAGE, false);
+            intent.removeExtra(ToolboxSyncService.EXTRA_IMAGE_ID);
+            intent.removeExtra(ToolboxSyncService.EXTRA_IMAGE_SIZE);
+            intent.removeExtra(ToolboxSyncService.EXTRA_AUTO_SAVE_IMAGE);
+
+            ToolboxSyncService.latestClipKind = "image";
+            ToolboxSyncService.latestImageId = imageId;
+            if (imageSize > 0) {
+                ToolboxSyncService.latestImageSize = imageSize;
+            }
+            renderClipboardState();
+            if (autoSave) {
+                openOrSaveScreenshot(imageId);
+            } else if (ToolboxSyncService.latestImageBitmap == null) {
+                fetchPreviewInActivity(imageId);
+            }
         }
     }
 
@@ -187,7 +286,21 @@ public class MainActivity extends Activity implements
         if (Build.VERSION.SDK_INT >= 33) {
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 100);
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_POST_NOTIF);
+            }
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_WRITE_STORAGE && pendingSaveImageId != null) {
+            String imageId = pendingSaveImageId;
+            pendingSaveImageId = null;
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                openOrSaveScreenshot(imageId);
+            } else {
+                openImageFallbackInBrowser(imageId);
             }
         }
     }
@@ -197,12 +310,14 @@ public class MainActivity extends Activity implements
         final int tcpPort;
         final int httpPort;
         final String name;
+        final String version;
 
-        DiscoveredServer(String host, int tcpPort, int httpPort, String name) {
+        DiscoveredServer(String host, int tcpPort, int httpPort, String name, String version) {
             this.host = host;
             this.tcpPort = tcpPort;
             this.httpPort = httpPort;
             this.name = name;
+            this.version = version;
         }
     }
 
@@ -252,7 +367,7 @@ public class MainActivity extends Activity implements
                         }
                     }
                     long endAt = System.currentTimeMillis() + 650;
-                    byte[] buf = new byte[512];
+                    byte[] buf = new byte[1024];
                     while (System.currentTimeMillis() < endAt) {
                         try {
                             DatagramPacket pkt = new DatagramPacket(buf, buf.length);
@@ -264,7 +379,8 @@ public class MainActivity extends Activity implements
                                 int tcpPort = json.optInt("tcpPort", 8081);
                                 int httpPort = json.optInt("httpPort", 8080);
                                 String name = json.optString("name", ip);
-                                found.put(ip + ":" + tcpPort, new DiscoveredServer(ip, tcpPort, httpPort, name));
+                                String version = json.optString("version", "");
+                                found.put(ip + ":" + tcpPort, new DiscoveredServer(ip, tcpPort, httpPort, name, version));
                             }
                         } catch (SocketTimeoutException ignored) {
                         } catch (Exception ignored) {
@@ -290,7 +406,8 @@ public class MainActivity extends Activity implements
                     String[] items = new String[list.size()];
                     for (int i = 0; i < list.size(); i++) {
                         DiscoveredServer s = list.get(i);
-                        items[i] = s.name + "  (" + s.host + ":" + s.httpPort + ")";
+                        String verTag = s.version.isEmpty() ? "" : (" v" + s.version);
+                        items[i] = s.name + verTag + "  (" + s.host + ":" + s.httpPort + ")";
                     }
                     new AlertDialog.Builder(this)
                             .setTitle("选择电脑")
@@ -309,8 +426,11 @@ public class MainActivity extends Activity implements
                 .putString(KEY_HOST, server.host)
                 .putString(KEY_PORT, String.valueOf(server.tcpPort))
                 .putString(KEY_HTTP_PORT, String.valueOf(server.httpPort))
+                .putBoolean(KEY_SYNC_ENABLED, true)
                 .apply();
         Toast.makeText(this, "已填入: " + server.name + " (" + server.host + ")", Toast.LENGTH_SHORT).show();
+        startSyncServiceQuiet(server.host, server.httpPort);
+        ToolboxSyncService.fetchLatestClipboardAsync(getApplicationContext(), server.host, server.httpPort, false, false);
     }
 
     private void saveConnectionPrefs() {
@@ -319,6 +439,26 @@ public class MainActivity extends Activity implements
                 .putString(KEY_PORT, portInput.getText().toString().trim())
                 .putString(KEY_HTTP_PORT, httpPortInput.getText().toString().trim())
                 .apply();
+    }
+
+    private String resolveHost() {
+        String host = hostInput.getText().toString().trim();
+        if (host.isEmpty()) {
+            host = prefs.getString(KEY_HOST, "").trim();
+        }
+        return host;
+    }
+
+    private int resolveHttpPort() {
+        return parsePort(httpPortInput, parseStringPort(prefs.getString(KEY_HTTP_PORT, "8080"), 8080));
+    }
+
+    private int parseStringPort(String val, int fallback) {
+        try {
+            return Integer.parseInt(val.trim());
+        } catch (Exception ignored) {
+            return fallback;
+        }
     }
 
     private int parsePort(EditText input, int fallback) {
@@ -350,6 +490,207 @@ public class MainActivity extends Activity implements
         if (cm != null) {
             cm.setPrimaryClip(ClipData.newPlainText("LanToolbox", text));
             Toast.makeText(this, "已复制到手机剪贴板", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void syncLatestTextToClipboardInForeground() {
+        String text = ToolboxSyncService.latestPcClip;
+        String textId = ToolboxSyncService.latestPcTextId;
+        if (text == null || text.isEmpty()) return;
+        String syncKey = textId.isEmpty() ? text : textId;
+        if (syncKey.equals(ToolboxSyncService.lastForegroundCopiedTextId)) {
+            return;
+        }
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm == null) return;
+            try {
+                if (cm.hasPrimaryClip() && cm.getPrimaryClip() != null && cm.getPrimaryClip().getItemCount() > 0) {
+                    CharSequence existing = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+                    if (existing != null && text.contentEquals(existing)) {
+                        ToolboxSyncService.lastForegroundCopiedTextId = syncKey;
+                        return;
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            cm.setPrimaryClip(ClipData.newPlainText("LanToolbox", text));
+            ToolboxSyncService.lastForegroundCopiedTextId = syncKey;
+            Toast.makeText(this, "已同步电脑剪贴板", Toast.LENGTH_SHORT).show();
+        } catch (Exception ignored) {
+            // 部分 ROM 仅在窗口获焦后允许写入，将在 onWindowFocusChanged(true) 重试
+        }
+    }
+
+    private void fetchPreviewInActivity(String imageId) {
+        String host = resolveHost();
+        int httpPort = resolveHttpPort();
+        String url = ToolboxSyncService.buildImageUrl(host, httpPort, imageId);
+        if (url == null) return;
+        new Thread(() -> {
+            try {
+                byte[] bytes = ToolboxSyncService.fetchBytesCapped(url, ToolboxSyncService.MAX_IMAGE_BYTES);
+                Bitmap preview = ToolboxSyncService.decodeSampledBitmap(bytes, 1024);
+                if (preview != null && imageId.equals(ToolboxSyncService.latestImageId)) {
+                    ToolboxSyncService.latestImageBitmap = preview;
+                    if (ToolboxSyncService.latestImageSize <= 0) {
+                        ToolboxSyncService.latestImageSize = bytes.length;
+                    }
+                    runOnUiThread(this::renderClipboardState);
+                }
+            } catch (Exception ignored) {
+            }
+        }, "ClipPreviewUi").start();
+    }
+
+    private void openOrSaveScreenshot(String imageId) {
+        if (!ToolboxSyncService.isSafeImageId(imageId)) {
+            Toast.makeText(this, "无效的截图 ID", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String host = resolveHost();
+        if (host.isEmpty()) {
+            Toast.makeText(this, "请先搜索或填写电脑 IP", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        int httpPort = resolveHttpPort();
+        String url = ToolboxSyncService.buildImageUrl(host, httpPort, imageId);
+        if (url == null) return;
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED) {
+                pendingSaveImageId = imageId;
+                requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_WRITE_STORAGE);
+                return;
+            }
+        }
+
+        Uri cachedUri = savedImageUris.get(imageId);
+        if (cachedUri != null) {
+            openSavedImageUri(cachedUri, imageId);
+            return;
+        }
+
+        openImageBtn.setEnabled(false);
+        openImageBtn.setText("正在获取...");
+        new Thread(() -> {
+            try {
+                byte[] bytes = ToolboxSyncService.fetchBytesCapped(url, ToolboxSyncService.MAX_IMAGE_BYTES);
+                Bitmap preview = ToolboxSyncService.decodeSampledBitmap(bytes, 1024);
+                if (preview != null && imageId.equals(ToolboxSyncService.latestImageId)) {
+                    ToolboxSyncService.latestImageBitmap = preview;
+                }
+                if (ToolboxSyncService.latestImageSize <= 0) {
+                    ToolboxSyncService.latestImageSize = bytes.length;
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    Uri savedUri = saveImageMediaStore(imageId, bytes);
+                    savedImageUris.put(imageId, savedUri);
+                    runOnUiThread(() -> {
+                        openImageBtn.setEnabled(true);
+                        openImageBtn.setText("打开/保存截图");
+                        renderClipboardState();
+                        Toast.makeText(this, "已保存到相册 Pictures/LanToolbox", Toast.LENGTH_SHORT).show();
+                        openSavedImageUri(savedUri, imageId);
+                    });
+                } else {
+                    File savedFile = saveImageLegacy(imageId, bytes);
+                    MediaScannerConnection.scanFile(this, new String[]{savedFile.getAbsolutePath()}, new String[]{"image/png"}, null);
+                    runOnUiThread(() -> {
+                        openImageBtn.setEnabled(true);
+                        openImageBtn.setText("打开/保存截图");
+                        renderClipboardState();
+                        Toast.makeText(this, "已保存到 Pictures/LanToolbox", Toast.LENGTH_SHORT).show();
+                        showInAppImagePreview(preview, imageId);
+                    });
+                }
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    openImageBtn.setEnabled(true);
+                    openImageBtn.setText("打开/保存截图");
+                    Toast.makeText(this, "获取截图失败: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                });
+            }
+        }, "SaveClipImage").start();
+    }
+
+    private Uri saveImageMediaStore(String imageId, byte[] pngBytes) throws Exception {
+        ContentResolver resolver = getContentResolver();
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Images.Media.DISPLAY_NAME, "LanToolbox_" + imageId + ".png");
+        values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+        values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/LanToolbox");
+        values.put(MediaStore.Images.Media.IS_PENDING, 1);
+
+        Uri uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+        if (uri == null) {
+            throw new IllegalStateException("无法创建相册条目");
+        }
+        try (OutputStream os = resolver.openOutputStream(uri)) {
+            if (os == null) {
+                throw new IllegalStateException("无法写入相册文件");
+            }
+            os.write(pngBytes);
+        } catch (Exception e) {
+            resolver.delete(uri, null, null);
+            throw e;
+        }
+        values.clear();
+        values.put(MediaStore.Images.Media.IS_PENDING, 0);
+        resolver.update(uri, values, null, null);
+        return uri;
+    }
+
+    @SuppressWarnings("deprecation")
+    private File saveImageLegacy(String imageId, byte[] pngBytes) throws Exception {
+        File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "LanToolbox");
+        if (!dir.exists() && !dir.mkdirs()) {
+            throw new IllegalStateException("无法创建保存目录");
+        }
+        File out = new File(dir, "LanToolbox_" + imageId + ".png");
+        try (FileOutputStream fos = new FileOutputStream(out)) {
+            fos.write(pngBytes);
+        }
+        return out;
+    }
+
+    private void openSavedImageUri(Uri uri, String imageId) {
+        Intent viewIntent = new Intent(Intent.ACTION_VIEW);
+        viewIntent.setDataAndType(uri, "image/png");
+        viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(viewIntent);
+        } catch (ActivityNotFoundException e) {
+            showInAppImagePreview(ToolboxSyncService.latestImageBitmap, imageId);
+        }
+    }
+
+    private void showInAppImagePreview(Bitmap bitmap, String imageId) {
+        if (bitmap == null) {
+            openImageFallbackInBrowser(imageId);
+            return;
+        }
+        ImageView iv = new ImageView(this);
+        iv.setAdjustViewBounds(true);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        iv.setPadding(24, 24, 24, 24);
+        iv.setImageBitmap(bitmap);
+        new AlertDialog.Builder(this)
+                .setTitle("电脑截图预览")
+                .setView(iv)
+                .setPositiveButton("浏览器打开", (d, w) -> openImageFallbackInBrowser(imageId))
+                .setNegativeButton("关闭", null)
+                .show();
+    }
+
+    private void openImageFallbackInBrowser(String imageId) {
+        String url = ToolboxSyncService.buildImageUrl(resolveHost(), resolveHttpPort(), imageId);
+        if (url == null) return;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception ignored) {
         }
     }
 
@@ -406,6 +747,27 @@ public class MainActivity extends Activity implements
         }, "PushClip").start();
     }
 
+    private void safeStartForegroundService(Intent intent) {
+        try {
+            startForegroundService(intent);
+        } catch (IllegalStateException | SecurityException e) {
+            try {
+                startService(intent);
+            } catch (Exception e2) {
+                Toast.makeText(this, "后台服务启动受限: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    private void startSyncServiceQuiet(String host, int httpPort) {
+        if (host == null || host.trim().isEmpty()) return;
+        Intent intent = new Intent(this, ToolboxSyncService.class);
+        intent.setAction(ToolboxSyncService.ACTION_START);
+        intent.putExtra(ToolboxSyncService.EXTRA_HOST, host.trim());
+        intent.putExtra(ToolboxSyncService.EXTRA_HTTP_PORT, httpPort);
+        safeStartForegroundService(intent);
+    }
+
     private void startSyncService() {
         String host = hostInput.getText().toString().trim();
         if (host.isEmpty()) {
@@ -414,17 +776,16 @@ public class MainActivity extends Activity implements
         }
         int httpPort = parsePort(httpPortInput, 8080);
         saveConnectionPrefs();
-        Intent intent = new Intent(this, ToolboxSyncService.class);
-        intent.setAction(ToolboxSyncService.ACTION_START);
-        intent.putExtra(ToolboxSyncService.EXTRA_HOST, host);
-        intent.putExtra(ToolboxSyncService.EXTRA_HTTP_PORT, httpPort);
-        startForegroundService(intent);
+        startSyncServiceQuiet(host, httpPort);
     }
 
     private void stopSyncService() {
         Intent intent = new Intent(this, ToolboxSyncService.class);
         intent.setAction(ToolboxSyncService.ACTION_STOP);
-        startService(intent);
+        try {
+            startService(intent);
+        } catch (Exception ignored) {
+        }
     }
 
     private void startAudioService() {
@@ -434,6 +795,7 @@ public class MainActivity extends Activity implements
             return;
         }
         int port = parsePort(portInput, 8081);
+        int httpPort = parsePort(httpPortInput, 8080);
         int mode = 1;
         int checked = latencyGroup.getCheckedRadioButtonId();
         if (checked == R.id.modeLow) mode = 0;
@@ -447,13 +809,22 @@ public class MainActivity extends Activity implements
         intent.putExtra(AudioStreamService.EXTRA_HOST, host);
         intent.putExtra(AudioStreamService.EXTRA_PORT, port);
         intent.putExtra(AudioStreamService.EXTRA_LATENCY_MODE, mode);
-        startForegroundService(intent);
+        safeStartForegroundService(intent);
+
+        // 点击开始收听时一并确保剪贴板同步已开启
+        prefs.edit().putBoolean(KEY_SYNC_ENABLED, true).apply();
+        if (!ToolboxSyncService.isRunningFor(host, httpPort)) {
+            startSyncServiceQuiet(host, httpPort);
+        }
     }
 
     private void stopAudioService() {
         Intent intent = new Intent(this, AudioStreamService.class);
         intent.setAction(AudioStreamService.ACTION_STOP);
-        startService(intent);
+        try {
+            startService(intent);
+        } catch (Exception ignored) {
+        }
     }
 
     private void openBatteryOptimizationSettings() {
@@ -473,11 +844,39 @@ public class MainActivity extends Activity implements
         }
     }
 
+    private void showKeepAliveGuideDialog() {
+        String msg = "荣耀 / MagicOS 等系统在息屏或后台时可能会断开局域网连接，建议完成以下设置：\n\n"
+                + "1. 设置 → 应用 → 应用启动管理 → LAN 工具箱\n"
+                + "   关闭「自动管理」，打开「允许自启动」与「允许后台活动」\n\n"
+                + "2. 在多任务最近列表界面，下拉锁定「LAN 工具箱」卡片\n\n"
+                + "3. 点击左侧「忽略电池优化」，将本应用设为不优化 / 无限制";
+        new AlertDialog.Builder(this)
+                .setTitle("后台保活指引")
+                .setMessage(msg)
+                .setPositiveButton("打开应用详情", (d, w) -> {
+                    try {
+                        Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                        i.setData(Uri.parse("package:" + getPackageName()));
+                        startActivity(i);
+                    } catch (Exception e) {
+                        Toast.makeText(this, "无法打开应用详情，请手动前往系统设置", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("知道了", null)
+                .show();
+    }
+
     private static String fmtSpeed(long bps) {
         if (bps < 1024) return bps + " B/s";
         if (bps < 1048576) return String.format("%.1f KB/s", bps / 1024.0);
         if (bps < 1073741824) return String.format("%.1f MB/s", bps / 1048576.0);
         return String.format("%.2f GB/s", bps / 1073741824.0);
+    }
+
+    private static String fmtBytes(long bytes) {
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1048576) return String.format("%.1f KB", bytes / 1024.0);
+        return String.format("%.2f MB", bytes / 1048576.0);
     }
 
     @Override
@@ -491,11 +890,33 @@ public class MainActivity extends Activity implements
                 AudioStreamService.currentFormat,
                 AudioStreamService.currentBitrate
         );
-        applySyncState(ToolboxSyncService.isRunning, ToolboxSyncService.currentStatus);
-        if (!ToolboxSyncService.latestPcClip.isEmpty()) {
-            latestClipText.setText(ToolboxSyncService.latestPcClip);
-        }
+        applySyncState(
+                ToolboxSyncService.isRunning,
+                ToolboxSyncService.currentStatus,
+                ToolboxSyncService.currentError
+        );
+        renderClipboardState();
         applySpeed(ToolboxSyncService.lastUploadBps, ToolboxSyncService.lastDownloadBps);
+
+        String host = resolveHost();
+        int httpPort = resolveHttpPort();
+        if (!host.isEmpty()) {
+            // 始终在恢复前台时主动拉取一次最新剪贴板，并在需要时自动启动同步服务
+            if (prefs.getBoolean(KEY_SYNC_ENABLED, true) && !ToolboxSyncService.isRunningFor(host, httpPort)) {
+                startSyncServiceQuiet(host, httpPort);
+            }
+            ToolboxSyncService.fetchLatestClipboardAsync(getApplicationContext(), host, httpPort, false, false);
+            syncLatestTextToClipboardInForeground();
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            // 荣耀/MagicOS 等 ROM 仅在窗口真正获焦后放行系统剪贴板写入
+            syncLatestTextToClipboardInForeground();
+        }
     }
 
     @Override
@@ -511,13 +932,16 @@ public class MainActivity extends Activity implements
     }
 
     @Override
-    public void onSyncStatusChanged(boolean running, String status) {
-        runOnUiThread(() -> applySyncState(running, status));
+    public void onSyncStatusChanged(boolean running, String status, String errorHint) {
+        runOnUiThread(() -> applySyncState(running, status, errorHint));
     }
 
     @Override
-    public void onPcClipboard(String text) {
-        runOnUiThread(() -> latestClipText.setText(text));
+    public void onClipboardStateChanged() {
+        runOnUiThread(() -> {
+            renderClipboardState();
+            syncLatestTextToClipboardInForeground();
+        });
     }
 
     @Override
@@ -525,14 +949,88 @@ public class MainActivity extends Activity implements
         runOnUiThread(() -> applySpeed(uploadBps, downloadBps));
     }
 
-    private void applyAudioState(boolean running, String status, String formatInfo, String bitrateInfo) {
-        statusText.setText(status);
-        if ("播放中".equals(status)) {
-            statusText.setTextColor(Color.parseColor("#22C55E"));
-        } else if (running) {
-            statusText.setTextColor(Color.parseColor("#F59E0B"));
+    private void renderClipboardState() {
+        String kind = ToolboxSyncService.latestClipKind;
+        String text = ToolboxSyncService.latestPcClip;
+        String imageId = ToolboxSyncService.latestImageId;
+        long imageSize = ToolboxSyncService.latestImageSize;
+        Bitmap preview = ToolboxSyncService.latestImageBitmap;
+
+        if ("image".equals(kind) && !imageId.isEmpty()) {
+            latestClipText.setVisibility(View.GONE);
+            clipImageContainer.setVisibility(View.VISIBLE);
+            if (preview != null) {
+                latestClipImage.setVisibility(View.VISIBLE);
+                latestClipImage.setImageBitmap(preview);
+            } else {
+                latestClipImage.setImageDrawable(null);
+                latestClipImage.setVisibility(View.GONE);
+            }
+            if (imageSize > 0) {
+                clipImageMeta.setText("电脑截图 · " + fmtBytes(imageSize));
+            } else {
+                clipImageMeta.setText(preview != null ? "电脑已复制新截图" : "正在加载截图预览...");
+            }
+            if (text != null && !text.isEmpty()) {
+                latestTextSubPreview.setVisibility(View.VISIBLE);
+                latestTextSubPreview.setText("最近文字：" + text);
+                copyLatestBtn.setText("复制文字");
+            } else {
+                latestTextSubPreview.setVisibility(View.GONE);
+                copyLatestBtn.setText("复制最新");
+            }
+            return;
+        }
+
+        clipImageContainer.setVisibility(View.GONE);
+        latestTextSubPreview.setVisibility(View.GONE);
+        latestClipText.setVisibility(View.VISIBLE);
+        copyLatestBtn.setText("复制最新");
+        if (text != null && !text.isEmpty()) {
+            latestClipText.setText(text);
+            latestClipText.setTextColor(COLOR_ON_SURFACE);
         } else {
-            statusText.setTextColor(Color.parseColor("#94A3B8"));
+            latestClipText.setText("已自动同步电脑剪贴板；电脑复制文本或截图后将在此显示并同步到手机。");
+            latestClipText.setTextColor(COLOR_NEUTRAL);
+        }
+    }
+
+    private void applyOverallStatus() {
+        boolean syncConnected = "已连接".equals(ToolboxSyncService.currentStatus);
+        boolean audioConnected = "播放中".equals(AudioStreamService.currentStatus);
+        if (syncConnected || audioConnected) {
+            statusText.setText("已连接");
+            statusText.setBackgroundResource(R.drawable.badge_success_bg);
+            statusText.setTextColor(COLOR_SUCCESS);
+        } else if (ToolboxSyncService.isRunning || AudioStreamService.isRunning) {
+            boolean reconnecting = ToolboxSyncService.currentStatus.contains("重连")
+                    || AudioStreamService.currentStatus.contains("重连");
+            statusText.setText(reconnecting ? "重连中" : "连接中");
+            statusText.setBackgroundResource(R.drawable.badge_warning_bg);
+            statusText.setTextColor(COLOR_WARNING);
+        } else {
+            statusText.setText("未连接");
+            statusText.setBackgroundResource(R.drawable.badge_bg);
+            statusText.setTextColor(COLOR_NEUTRAL);
+        }
+    }
+
+    private void applyAudioState(boolean running, String status, String formatInfo, String bitrateInfo) {
+        if ("播放中".equals(status)) {
+            audioStatusText.setText("播放中");
+            audioStatusText.setBackgroundResource(R.drawable.badge_success_bg);
+            audioStatusText.setTextColor(COLOR_SUCCESS);
+        } else if (running) {
+            audioStatusText.setText(status);
+            audioStatusText.setBackgroundResource(R.drawable.badge_warning_bg);
+            audioStatusText.setTextColor(COLOR_WARNING);
+        } else {
+            String idleLabel = ("未连接".equals(status) || "已停止".equals(status) || status == null || status.isEmpty())
+                    ? "未播放"
+                    : status;
+            audioStatusText.setText(idleLabel);
+            audioStatusText.setBackgroundResource(R.drawable.badge_bg);
+            audioStatusText.setTextColor(COLOR_NEUTRAL);
         }
 
         if (running) {
@@ -542,21 +1040,38 @@ public class MainActivity extends Activity implements
         } else {
             toggleBtn.setText("开始收听");
             toggleBtn.setBackgroundResource(R.drawable.btn_start);
-            toggleBtn.setTextColor(Color.parseColor("#0B1120"));
+            toggleBtn.setTextColor(Color.WHITE);
         }
 
         statFormat.setText(formatInfo);
         statRate.setText(bitrateInfo);
+        applyOverallStatus();
     }
 
-    private void applySyncState(boolean running, String status) {
+    private void applySyncState(boolean running, String status, String errorHint) {
         syncStatusText.setText(status);
         if ("已连接".equals(status)) {
-            syncStatusText.setTextColor(Color.parseColor("#22C55E"));
+            syncStatusText.setBackgroundResource(R.drawable.badge_success_bg);
+            syncStatusText.setTextColor(COLOR_SUCCESS);
+            syncErrorText.setVisibility(View.GONE);
         } else if (running) {
-            syncStatusText.setTextColor(Color.parseColor("#F59E0B"));
+            syncStatusText.setBackgroundResource(R.drawable.badge_warning_bg);
+            syncStatusText.setTextColor(COLOR_WARNING);
+            if (errorHint != null && !errorHint.isEmpty()) {
+                syncErrorText.setVisibility(View.VISIBLE);
+                syncErrorText.setText("连接异常：" + errorHint + "（正在自动重试）");
+            } else {
+                syncErrorText.setVisibility(View.GONE);
+            }
         } else {
-            syncStatusText.setTextColor(Color.parseColor("#94A3B8"));
+            syncStatusText.setBackgroundResource(R.drawable.badge_bg);
+            syncStatusText.setTextColor(COLOR_NEUTRAL);
+            if (errorHint != null && !errorHint.isEmpty()) {
+                syncErrorText.setVisibility(View.VISIBLE);
+                syncErrorText.setText("提示：" + errorHint);
+            } else {
+                syncErrorText.setVisibility(View.GONE);
+            }
         }
 
         if (running) {
@@ -566,8 +1081,9 @@ public class MainActivity extends Activity implements
         } else {
             syncToggleBtn.setText("开启同步");
             syncToggleBtn.setBackgroundResource(R.drawable.btn_start);
-            syncToggleBtn.setTextColor(Color.parseColor("#0B1120"));
+            syncToggleBtn.setTextColor(Color.WHITE);
         }
+        applyOverallStatus();
     }
 
     private void applySpeed(long up, long down) {
