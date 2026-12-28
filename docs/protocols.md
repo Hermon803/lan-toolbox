@@ -50,7 +50,7 @@
 - `GET /favicon.png` — 圆角应用图标（`image/png`，`assets/icon_rounded.png`）
 
 ### 实时通道
-- `GET /ws` — 前端与 Android `ToolboxSyncService` 实时事件 WebSocket（文本 `"ping"` 回复 `"pong"`）
+- `GET /ws[?role=mobile|app|sync]` — 前端与 Android `ToolboxSyncService` 实时事件 WebSocket（文本 `"ping"` 回复 `"pong"`）。移动端/同步服务传入 `?role=mobile` 时服务端跳过 `audio_status` 高频推送以显著降低后台待机耗电。
   - `audio_status`：`{ "type": "audio_status", "audio": { ... } }`（约每 150ms 推送）
   - `clipboard`：`{ "type": "clipboard", "item": ClipboardItem }`（支持 `kind: "text" | "image"`）
   - `clipboard_cleared`：剪贴板历史已清空

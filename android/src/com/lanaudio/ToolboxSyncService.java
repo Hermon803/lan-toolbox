@@ -13,7 +13,6 @@ import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
-import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -110,7 +109,11 @@ public class ToolboxSyncService extends Service {
     private volatile String host = "";
     private volatile int httpPort = 8080;
     private PowerManager.WakeLock wakeLock;
-    private WifiManager.WifiLock wifiLock;
+    private volatile long reconnectDelayMs = 2000;
+    private static final long MIN_RECONNECT_MS = 2000;
+    private static final long MAX_RECONNECT_MS = 30000;
+    private static final int IDLE_PING_TIMEOUT_MS = 60000;
+    private static final int MAX_IDLE_TIMEOUTS = 2;
 
     public static boolean isConnectedTo(String targetHost, int targetPort) {
         return isRunning
@@ -423,41 +426,24 @@ public class ToolboxSyncService extends Service {
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LanToolbox:SyncWake");
             wakeLock.setReferenceCounted(false);
         }
-        WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-        if (wm != null) {
-            int mode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-                    ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-                    : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
-            wifiLock = wm.createWifiLock(mode, "LanToolbox:SyncWifi");
-            wifiLock.setReferenceCounted(false);
-        }
     }
 
-    private void acquireLocks() {
+    /**
+     * 仅在处理剪贴板事件时短时持锁（最多 5 秒），平时完全释放让 CPU/Wi-Fi 进入深度休眠。
+     */
+    private void pulseWakeLock() {
         try {
-            if (wakeLock != null && !wakeLock.isHeld()) {
-                wakeLock.acquire();
-            }
-        } catch (Exception ignored) {
-        }
-        try {
-            if (wifiLock != null && !wifiLock.isHeld()) {
-                wifiLock.acquire();
+            if (wakeLock != null) {
+                wakeLock.acquire(5000);
             }
         } catch (Exception ignored) {
         }
     }
 
-    private void releaseLocks() {
+    private void releaseWakeLock() {
         try {
             if (wakeLock != null && wakeLock.isHeld()) {
                 wakeLock.release();
-            }
-        } catch (Exception ignored) {
-        }
-        try {
-            if (wifiLock != null && wifiLock.isHeld()) {
-                wifiLock.release();
             }
         } catch (Exception ignored) {
         }
@@ -582,7 +568,7 @@ public class ToolboxSyncService extends Service {
         isRunning = true;
         currentError = "";
         initialHistorySynced = false;
-        acquireLocks();
+        reconnectDelayMs = MIN_RECONNECT_MS;
         notifyStatus(true, "连接中...", "");
         wsThread = new Thread(this::runLoop, "LanToolboxWsSync");
         wsThread.setDaemon(true);
@@ -598,7 +584,7 @@ public class ToolboxSyncService extends Service {
             wsThread.interrupt();
             wsThread = null;
         }
-        releaseLocks();
+        releaseWakeLock();
         notifyStatus(false, "未开启", "");
     }
 
@@ -622,13 +608,14 @@ public class ToolboxSyncService extends Service {
                 socket = new Socket();
                 socket.setTcpNoDelay(true);
                 socket.connect(new InetSocketAddress(targetHost, targetPort), 4000);
-                socket.setSoTimeout(25000);
+                socket.setSoTimeout(IDLE_PING_TIMEOUT_MS);
                 activeSocket = socket;
 
                 BufferedInputStream in = new BufferedInputStream(socket.getInputStream());
                 BufferedOutputStream out = new BufferedOutputStream(socket.getOutputStream());
 
                 performHandshake(in, out, targetHost, targetPort);
+                reconnectDelayMs = MIN_RECONNECT_MS;
                 notifyStatus(true, "已连接", "");
                 updateServiceNotification("已同步电脑 " + targetHost + ":" + targetPort);
 
@@ -646,7 +633,7 @@ public class ToolboxSyncService extends Service {
                         idleTimeouts = 0;
                     } catch (SocketTimeoutException te) {
                         idleTimeouts++;
-                        if (idleTimeouts >= 3) {
+                        if (idleTimeouts >= MAX_IDLE_TIMEOUTS) {
                             throw new SocketTimeoutException("心跳超时");
                         }
                         sendFrame(out, 0x1, "ping".getBytes(StandardCharsets.UTF_8));
@@ -730,8 +717,10 @@ public class ToolboxSyncService extends Service {
             }
 
             if (isRunning) {
+                long delay = reconnectDelayMs;
+                reconnectDelayMs = Math.min(MAX_RECONNECT_MS, delay * 2);
                 try {
-                    Thread.sleep(2000);
+                    Thread.sleep(delay);
                 } catch (InterruptedException ignored) {
                     break;
                 }
@@ -744,7 +733,7 @@ public class ToolboxSyncService extends Service {
         random.nextBytes(keyBytes);
         String wsKey = Base64.getEncoder().encodeToString(keyBytes);
 
-        String req = "GET /ws HTTP/1.1\r\n"
+        String req = "GET /ws?role=mobile HTTP/1.1\r\n"
                 + "Host: " + targetHost + ":" + port + "\r\n"
                 + "Upgrade: websocket\r\n"
                 + "Connection: Upgrade\r\n"
@@ -812,6 +801,7 @@ public class ToolboxSyncService extends Service {
             JSONObject obj = new JSONObject(raw);
             String type = obj.optString("type");
             if ("clipboard".equals(type)) {
+                pulseWakeLock();
                 JSONObject item = obj.optJSONObject("item");
                 if (item == null) return;
                 String source = item.optString("source");

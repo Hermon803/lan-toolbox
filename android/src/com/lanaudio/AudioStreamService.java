@@ -196,7 +196,6 @@ public class AudioStreamService extends Service {
             return;
         }
         isRunning = true;
-        acquireLocks();
         notifyState(true, "连接中...", "--", "--");
 
         streamThread = new Thread(this::streamLoop, "LanAudioStream");
@@ -289,6 +288,8 @@ public class AudioStreamService extends Service {
     private void streamLoop() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO);
 
+        long reconnectDelayMs = 1000;
+
         while (isRunning) {
             Socket socket = null;
             AudioTrack track = null;
@@ -329,6 +330,9 @@ public class AudioStreamService extends Service {
                 boolean outputFloat = holder.outputFloat;
 
                 track.play();
+                // 仅在真正连上播放期间持有低延迟 Wi-Fi/CPU 锁，断线重连期间释放省电
+                acquireLocks();
+                reconnectDelayMs = 1000;
 
                 String fmtText = String.format("%.1fkHz · %s", sampleRate / 1000f, holder.modeLabel);
                 notifyState(true, "播放中", fmtText, "--");
@@ -436,6 +440,7 @@ public class AudioStreamService extends Service {
                 }
             } finally {
                 activeSocket = null;
+                releaseLocks();
                 if (track != null) {
                     try {
                         track.stop();
@@ -452,8 +457,10 @@ public class AudioStreamService extends Service {
             }
 
             if (isRunning) {
+                long delay = reconnectDelayMs;
+                reconnectDelayMs = Math.min(15000, delay * 2);
                 try {
-                    Thread.sleep(1000);
+                    Thread.sleep(delay);
                 } catch (InterruptedException ignored) {
                     break;
                 }

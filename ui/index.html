@@ -1031,7 +1031,7 @@
     // ── Realtime WebSocket ──
     function connectWS() {
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const ws = new WebSocket(`${proto}//${location.host}/ws`);
+      const ws = new WebSocket(`${proto}//${location.host}/ws?role=mobile`);
       const dot = document.getElementById('wsDot');
       const txt = document.getElementById('wsText');
       ws.onopen = () => { dot.className = 'dot ok'; txt.textContent = '已连接'; };

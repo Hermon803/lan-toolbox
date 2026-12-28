@@ -2323,11 +2323,25 @@ async fn handle_peers_send_file(
 //  WebSocket Handlers
 // ============================================================
 
-async fn handle_ui_ws(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> Response {
-    ws.on_upgrade(move |socket| ui_ws_loop(socket, state))
+#[derive(Deserialize)]
+struct UiWsQuery {
+    role: Option<String>,
 }
 
-async fn ui_ws_loop(socket: WebSocket, state: Arc<AppState>) {
+fn is_audio_status_event(msg: &str) -> bool {
+    msg.contains("\"type\":\"audio_status\"")
+}
+
+async fn handle_ui_ws(
+    ws: WebSocketUpgrade,
+    Query(q): Query<UiWsQuery>,
+    State(state): State<Arc<AppState>>,
+) -> Response {
+    let skip_audio_status = matches!(q.role.as_deref(), Some("mobile") | Some("app") | Some("sync"));
+    ws.on_upgrade(move |socket| ui_ws_loop(socket, state, skip_audio_status))
+}
+
+async fn ui_ws_loop(socket: WebSocket, state: Arc<AppState>, skip_audio_status: bool) {
     let (mut sender, mut receiver) = socket.split();
     let mut rx = state.events_tx.subscribe();
     let (pong_tx, mut pong_rx) = mpsc::channel::<Message>(8);
@@ -2336,6 +2350,9 @@ async fn ui_ws_loop(socket: WebSocket, state: Arc<AppState>) {
         loop {
             tokio::select! {
                 Ok(msg) = rx.recv() => {
+                    if skip_audio_status && is_audio_status_event(&msg) {
+                        continue;
+                    }
                     if sender.send(Message::Text(msg.into())).await.is_err() {
                         break;
                     }
@@ -2492,5 +2509,13 @@ mod tests {
         assert!(require_loopback(v6_lo).is_ok());
         assert!(require_loopback(v4_mapped_lo).is_ok());
         assert!(require_loopback(lan).is_err());
+    }
+
+    #[test]
+    fn test_is_audio_status_event() {
+        let s = serde_json::json!({ "type": "audio_status", "audio": { "running": true } }).to_string();
+        assert!(is_audio_status_event(&s));
+        let clip = serde_json::json!({ "type": "clipboard", "item": { "text": "hi" } }).to_string();
+        assert!(!is_audio_status_event(&clip));
     }
 }
