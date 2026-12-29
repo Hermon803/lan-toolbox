@@ -773,7 +773,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:gravity="center"
-            android:text="LAN 工具箱 v2.2.0 · 局域网实时同步与超低延迟音频"
+            android:text="LAN 工具箱 v2.2.1 · 局域网实时同步与超低延迟音频"
             android:textColor="@color/md_hint"
             android:textSize="11sp" />
     </LinearLayout>

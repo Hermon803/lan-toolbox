@@ -1,6 +1,6 @@
 [package]
 name = "lan-toolbox"
-version = "2.2.0"
+version = "2.2.1"
 edition = "2024"
 description = "Lightweight LAN toolbox: instant clipboard sync, unlimited file transfer with live speeds, and low-latency audio streaming."
 

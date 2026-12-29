@@ -21,114 +21,264 @@
   </script>
   <link rel="stylesheet" href="/ui/style.css" />
   <style>
-    body { padding: 20px; }
-    .shell {
-      max-width: 1180px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
+    /* ── Fixed-Viewport Desktop App Shell ── */
+    @media (min-width: 860px) {
+      html, body {
+        height: 100%;
+        overflow: hidden;
+      }
     }
 
-    /* ── Topbar ── */
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      padding: 12px 18px;
-      flex-wrap: wrap;
-    }
+    /* ── Header ── */
     .brand {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       min-width: 0;
     }
     .logo-img {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
       display: block;
       flex-shrink: 0;
       object-fit: cover;
       box-shadow: var(--md-elev-1);
     }
-    .brand h1 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-      line-height: 1.25;
-      color: var(--md-on-surface);
-    }
-    .brand p {
-      margin: 1px 0 0;
-      font-size: 12px;
-      color: var(--md-on-surface-variant);
-    }
-    .topbar-right {
+    .brand-text {
       display: flex;
+      align-items: baseline;
       gap: 8px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-
-    /* ── Main Layout ── */
-    .grid {
-      display: grid;
-      grid-template-columns: 356px minmax(0, 1fr);
-      gap: 16px;
-      align-items: start;
-    }
-    .col {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
       min-width: 0;
     }
+    .brand h1 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: 1.2;
+      color: var(--md-on-surface);
+      white-space: nowrap;
+    }
+    .brand-sub {
+      margin: 0;
+      font-size: 12px;
+      color: var(--md-on-surface-variant);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .update-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--md-warning);
+      display: none;
+    }
+    .btn-warning .update-dot {
+      display: inline-block;
+    }
+
+    /* ── Bento Grid Views (Zero Duplicate DOM IDs) ── */
+    .bento-grid {
+      height: 100%;
+      width: 100%;
+      min-height: 0;
+      min-width: 0;
+      display: grid;
+      gap: 14px;
+    }
+
+    /* Overview: Main Col (Clipboard + Files) | Side Col (QR + Audio + Mic) */
+    .app-shell[data-view="overview"] .bento-grid {
+      grid-template-columns: minmax(0, 1fr) 332px;
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .app-shell[data-view="overview"] .bento-main {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+      min-height: 0;
+    }
+    .app-shell[data-view="overview"] .bento-side {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+      min-height: 0;
+      overflow-y: auto;
+      padding-right: 1px;
+    }
+    .app-shell[data-view="overview"] #cardClip {
+      flex: 0.9 1 0;
+      min-height: 220px;
+    }
+    .app-shell[data-view="overview"] #cardFiles {
+      flex: 1.1 1 0;
+      min-height: 240px;
+    }
+    .app-shell[data-view="overview"] #cardPeers {
+      display: none;
+    }
+
+    @media (min-width: 1280px) {
+      .app-shell[data-view="overview"] .bento-grid {
+        grid-template-columns: minmax(0, 1fr) 356px;
+        gap: 16px;
+      }
+      .app-shell[data-view="overview"] .bento-main {
+        gap: 16px;
+      }
+      .app-shell[data-view="overview"] .bento-side {
+        gap: 14px;
+      }
+    }
+
+    /* Single Full-Width Views */
+    .app-shell[data-view="clip"] .bento-grid,
+    .app-shell[data-view="files"] .bento-grid,
+    .app-shell[data-view="peers"] .bento-grid {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .app-shell[data-view="clip"] .bento-side,
+    .app-shell[data-view="clip"] #cardFiles,
+    .app-shell[data-view="clip"] #cardPeers,
+    .app-shell[data-view="files"] .bento-side,
+    .app-shell[data-view="files"] #cardClip,
+    .app-shell[data-view="files"] #cardPeers,
+    .app-shell[data-view="peers"] .bento-main,
+    .app-shell[data-view="peers"] .bento-side {
+      display: none;
+    }
+    .app-shell[data-view="clip"] .bento-main,
+    .app-shell[data-view="files"] .bento-main {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+    }
+    .app-shell[data-view="clip"] #cardClip,
+    .app-shell[data-view="files"] #cardFiles,
+    .app-shell[data-view="peers"] #cardPeers {
+      flex: 1;
+      height: 100%;
+      min-height: 0;
+    }
+    .app-shell[data-view="clip"] .clip-form textarea {
+      min-height: 88px;
+    }
+
+    /* Audio Focus View (Side-by-Side Audio & Mic) */
+    .app-shell[data-view="audio"] .bento-grid {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .app-shell[data-view="audio"] .bento-main,
+    .app-shell[data-view="audio"] #cardPeers,
+    .app-shell[data-view="audio"] #cardConnect {
+      display: none;
+    }
+    .app-shell[data-view="audio"] .bento-side {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      align-content: start;
+      overflow-y: auto;
+      min-height: 0;
+    }
+    .app-shell[data-view="audio"] #cardAudio,
+    .app-shell[data-view="audio"] #cardMic {
+      padding: 20px 22px;
+      background: var(--md-surface);
+      box-shadow: var(--md-elev-1);
+    }
+    .app-shell[data-view="audio"] .audio-status-box {
+      font-size: 12.5px;
+      padding: 10px 13px;
+    }
+
+    /* ── Card Base ── */
     .card {
-      padding: 18px 20px;
+      padding: 15px 17px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .card-compact {
+      padding: 11px 14px;
+      flex-shrink: 0;
     }
     .card-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 14px;
-      flex-wrap: wrap;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .card-compact .card-head {
+      margin-bottom: 7px;
     }
     .card-title {
-      font-size: 15.5px;
+      font-size: 14.5px;
       font-weight: 600;
       color: var(--md-on-surface);
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       letter-spacing: -0.01em;
+      min-width: 0;
+      white-space: nowrap;
     }
     .card-title .icon {
+      color: var(--md-on-surface-variant);
+    }
+    .surface-card .card-title .icon {
       color: var(--md-primary);
+    }
+    .card-subtle-meta {
+      font-size: 11.5px;
+      color: var(--md-on-surface-variant);
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
     .head-actions {
       display: flex;
       align-items: center;
-      gap: 7px;
-      flex-wrap: wrap;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .switch-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
     }
 
-    /* ── QR Connect ── */
+    /* ── Compact QR Connect Card ── */
     .qr-wrap {
       display: flex;
-      gap: 14px;
+      gap: 12px;
       align-items: center;
+      min-width: 0;
     }
     .qr-box {
-      width: 104px;
-      height: 104px;
+      width: 76px;
+      height: 76px;
       flex-shrink: 0;
-      padding: 7px;
-      border-radius: 16px;
+      padding: 5px;
+      border-radius: 12px;
       background: #FFFFFF;
       border: 1px solid #E1E3E1;
       display: flex;
@@ -145,98 +295,162 @@
       flex: 1;
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 4px;
     }
-    .url-chip {
+    .qr-lead {
       font-size: 12.5px;
       font-weight: 600;
-      color: var(--md-on-primary-container);
-      background: var(--md-primary-container);
-      padding: 7px 10px;
-      border-radius: var(--radius-sm);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      font-variant-numeric: tabular-nums;
+      color: var(--md-on-surface);
+      line-height: 1.35;
     }
-    .ip-select-wrap {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-    .ip-select-label {
-      font-size: 11px;
-      font-weight: 500;
-      color: var(--md-on-surface-variant);
-    }
-    .ip-select {
-      padding: 6px 10px;
-      font-size: 12.5px;
-      border-radius: var(--radius-sm);
-      font-variant-numeric: tabular-nums;
-    }
-    .hint-text {
-      font-size: 12px;
+    .qr-sub {
+      font-size: 11.5px;
       line-height: 1.45;
       color: var(--md-on-surface-variant);
     }
+    .qr-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+      min-width: 0;
+    }
+    .url-copy-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 4px 4px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--md-surface);
+      border: 1px solid var(--md-outline-variant);
+      cursor: pointer;
+      transition: border-color 0.14s ease, background-color 0.14s ease;
+    }
+    .url-copy-row:hover {
+      border-color: var(--md-primary);
+      background: var(--md-state-hover);
+    }
+    .url-copy-text {
+      flex: 1;
+      min-width: 0;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--md-on-surface);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .url-copy-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      flex-shrink: 0;
+      color: var(--md-primary);
+      background: var(--md-primary-container);
+    }
+    .url-copy-btn:hover {
+      filter: brightness(0.95);
+    }
+    .url-copy-btn.copied {
+      background: var(--md-success-container);
+      color: var(--md-on-success-container);
+    }
+    .nic-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .nic-label {
+      font-size: 11.5px;
+      color: var(--md-on-surface-variant);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .nic-row select {
+      flex: 1;
+      min-width: 0;
+    }
+    .hint-text {
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--md-on-surface-variant);
+    }
 
-    /* ── Audio ── */
+    /* ── Audio & Mic Controls ── */
     .field-label {
       display: block;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 500;
       color: var(--md-on-surface-variant);
-      margin-bottom: 6px;
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .audio-meta {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 12px;
+      gap: 8px;
+      font-size: 11.5px;
       color: var(--md-on-surface-variant);
-      margin: 13px 0 7px;
+      margin: 7px 0 5px;
       font-variant-numeric: tabular-nums;
     }
+    .audio-meta span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
 
-    /* ── Clipboard ── */
+    /* ── Clipboard Form ── */
     .clip-form {
       display: flex;
-      gap: 10px;
-      margin-bottom: 12px;
-      align-items: flex-end;
-    }
-    .clip-form textarea {
-      min-height: 68px;
-      resize: vertical;
-    }
-    .clip-send-btn {
-      align-self: flex-end;
-      height: 42px;
-      min-width: 84px;
+      gap: 9px;
+      margin-bottom: 10px;
+      align-items: stretch;
       flex-shrink: 0;
     }
-    .clip-list { max-height: 250px; }
-
-    /* ── Files ── */
-    .file-toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 12px;
-      padding: 8px 12px;
+    .clip-form textarea {
+      flex: 1;
+      min-height: 62px;
+      max-height: 112px;
+      padding: 9px 12px;
+      font-size: 13px;
+      line-height: 1.45;
       border-radius: var(--radius-md);
-      background: var(--md-surface-container);
+      background-color: var(--md-surface-container-low);
     }
-    .toolbar-label {
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--md-on-surface-variant);
+    .clip-send-btn {
+      width: 82px;
+      min-height: 62px;
+      flex-shrink: 0;
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .clip-send-hint {
+      font-size: 10px;
+      font-weight: 400;
+      opacity: 0.82;
+      letter-spacing: 0.01em;
+    }
+    .clip-list {
+      flex: 1;
+      min-height: 0;
+    }
+
+    /* ── Files Card ── */
+    .file-card-body {
+      flex: 1;
+      min-height: 0;
       display: flex;
-      align-items: center;
-      gap: 6px;
+      flex-direction: column;
+      gap: 8px;
+      overflow: hidden;
     }
     .dropzone-sub-actions {
       display: flex;
@@ -245,29 +459,48 @@
       margin-top: 10px;
       flex-wrap: wrap;
     }
+    .dropzone-title {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--md-on-surface);
+    }
+    .dropzone-desc {
+      margin-top: 4px;
+    }
     .file-list {
-      max-height: 290px;
-      margin-top: 12px;
+      flex: 1;
+      min-height: 0;
+    }
+    .file-list.is-hidden {
+      display: none;
     }
 
-    /* ── Peers Section ── */
+    /* ── Peers View ── */
+    .peers-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow: hidden;
+    }
     .peer-add-row {
       display: flex;
       gap: 8px;
       align-items: center;
       flex-wrap: wrap;
-      margin-bottom: 12px;
+      flex-shrink: 0;
     }
     .peer-add-row input {
       flex: 1;
       min-width: 220px;
-      max-width: 380px;
+      max-width: 360px;
     }
     .pending-pairs-bar {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      margin-bottom: 12px;
+      flex-shrink: 0;
     }
     .pending-pairs-bar:empty {
       display: none;
@@ -285,9 +518,15 @@
       font-size: 13px;
       font-weight: 500;
     }
+    .peers-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding-right: 3px;
+    }
     .peers-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
       gap: 10px;
     }
     .peers-grid.is-empty {
@@ -316,7 +555,7 @@
       overflow-y: auto;
     }
     .folder-summary-box {
-      padding: 12px 14px;
+      padding: 11px 13px;
       border-radius: var(--radius-md);
       background: var(--md-surface-container);
       font-size: 13px;
@@ -332,211 +571,414 @@
       margin-top: 3px;
       font-variant-numeric: tabular-nums;
     }
-
-    @media (max-width: 920px) {
-      .grid { grid-template-columns: 1fr; }
-      .peers-grid { grid-template-columns: 1fr; }
+    .shared-dir-path {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--md-surface);
+      border: 1px solid var(--md-outline-variant);
+      color: var(--md-on-surface);
+      word-break: break-all;
+      line-height: 1.4;
     }
-    @media (max-width: 560px) {
-      body { padding: 12px; }
-      .qr-wrap { flex-direction: column; align-items: flex-start; }
-      .clip-form { flex-direction: column; align-items: stretch; }
-      .clip-send-btn { align-self: stretch; }
+
+    /* ── Narrow Window Responsive Fallback ── */
+    @media (max-width: 859px) {
+      .app-shell {
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+      }
+      .app-header {
+        height: auto;
+        padding: 10px 12px;
+        flex-wrap: wrap;
+      }
+      .brand-sub {
+        display: none;
+      }
+      .app-body {
+        grid-template-columns: 1fr;
+        overflow: visible;
+      }
+      .nav-rail {
+        flex-direction: row;
+        border-right: none;
+        border-bottom: 1px solid var(--md-outline-variant);
+        padding: 6px 8px;
+        overflow-x: auto;
+      }
+      .rail-item {
+        width: auto;
+        min-width: 58px;
+      }
+      .rail-footer {
+        display: none;
+      }
+      .workspace {
+        overflow: visible;
+        padding: 12px;
+      }
+      .app-shell[data-view="overview"] .bento-grid,
+      .app-shell[data-view="audio"] .bento-side {
+        grid-template-columns: 1fr;
+      }
+      .app-shell[data-view="overview"] .bento-side {
+        overflow: visible;
+      }
+      .clip-list, .file-list {
+        max-height: 300px;
+      }
     }
   </style>
 </head>
 <body>
-  <div class="shell">
-    <!-- Top App Bar -->
-    <header class="surface-card topbar">
+  <div class="app-shell" id="appShell" data-view="overview">
+    <!-- Top App Header -->
+    <header class="app-header">
       <div class="brand">
-        <img class="logo-img" src="/favicon.png" alt="LAN Toolbox" width="38" height="38" />
-        <div>
+        <img class="logo-img" src="/favicon.png" alt="LAN Toolbox" width="30" height="30" />
+        <div class="brand-text">
           <h1>LAN Toolbox</h1>
-          <p id="hostSubtitle">局域网极速工具箱 · Rust 原生引擎</p>
+          <p class="brand-sub" id="hostSubtitle">局域网工具箱 · Rust 原生引擎</p>
         </div>
       </div>
-      <div class="topbar-right">
-        <div class="pill speed-pill" id="globalSpeedPill" title="全局实时传输速率（服务端统计：↑ 上传 · ↓ 下载）">
+      <div class="header-actions">
+        <div class="pill speed-pill" id="globalSpeedPill" title="全局实时传输速率（↑ 上传 · ↓ 下载）">
           <span class="speed-up" id="globalUpSpeed">↑ 0 B/s</span>
           <span class="speed-sep">|</span>
           <span class="speed-down" id="globalDownSpeed">↓ 0 B/s</span>
         </div>
-        <div class="pill">
+        <div class="pill" title="实时 WebSocket 连接状态">
           <span class="dot ok" id="wsDot"></span>
           <span id="wsText">服务运行中</span>
         </div>
-        <div class="pill">音频 <strong id="tcpPortText">8081/8083</strong></div>
-        <button class="btn btn-sm btn-outlined" id="updateBtn">v2.2.0 · 检查更新</button>
-        <button class="btn btn-icon outlined" id="themeToggleBtn" title="切换浅色 / 深色主题" aria-label="切换浅色 / 深色主题"></button>
+        <button type="button" class="btn btn-sm btn-outlined" id="updateBtn" title="检查新版本">
+          <span class="update-dot" aria-hidden="true"></span>
+          <span id="updateBtnText">v2.2.1</span>
+        </button>
+        <button type="button" class="btn btn-icon outlined sm" id="settingsBtn" title="设置" aria-label="设置">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button type="button" class="btn btn-icon outlined sm" id="themeToggleBtn" title="切换浅色 / 深色主题" aria-label="切换浅色 / 深色主题"></button>
       </div>
     </header>
 
-    <!-- Primary 2-Column Workspace -->
-    <div class="grid">
-      <!-- Left Column -->
-      <div class="col">
-        <!-- Mobile QR Connect -->
-        <section class="surface-card card">
-          <div class="card-head">
-            <div class="card-title">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h6"/></svg>
-              <span>手机连接</span>
-            </div>
-            <button class="btn btn-sm btn-tonal" id="copyUrlBtn">复制地址</button>
-          </div>
-          <div class="qr-wrap">
-            <div class="qr-box" id="qrBox"></div>
-            <div class="qr-info">
-              <div class="url-chip" id="mobileUrlText">加载中...</div>
-              <div class="ip-select-wrap">
-                <label class="ip-select-label" for="ipSelect">选择网卡地址</label>
-                <select class="ip-select" id="ipSelect"></select>
+    <!-- App Body: Left Navigation Rail + Right Fixed Workspace -->
+    <div class="app-body">
+      <nav class="nav-rail" aria-label="主导航">
+        <button type="button" class="rail-item active" data-view="overview" aria-current="page">
+          <span class="rail-pill">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          </span>
+          <span>总览</span>
+        </button>
+        <button type="button" class="rail-item" data-view="clip">
+          <span class="rail-pill">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+          </span>
+          <span>剪贴板</span>
+        </button>
+        <button type="button" class="rail-item" data-view="files">
+          <span class="rail-pill">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          </span>
+          <span>文件</span>
+        </button>
+        <button type="button" class="rail-item" data-view="audio">
+          <span class="rail-pill">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+          </span>
+          <span>音频</span>
+        </button>
+        <button type="button" class="rail-item" data-view="peers">
+          <span class="rail-pill">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <span class="rail-badge" id="peersRailBadge" aria-label="待配对请求"></span>
+          </span>
+          <span>电脑</span>
+        </button>
+        <div class="rail-footer" id="railVersionText">v2.2.1</div>
+      </nav>
+
+      <main class="workspace">
+        <div class="bento-grid">
+          <!-- Primary Column: Pure Surface Cards -->
+          <div class="bento-main">
+            <!-- Shared Clipboard (Text + PNG Screenshot) -->
+            <section class="surface-card card" id="cardClip">
+              <div class="card-head">
+                <div class="card-title">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+                  <span>共享剪贴板</span>
+                  <span class="card-subtle-meta">文字 · PNG 截图</span>
+                </div>
+                <div class="head-actions">
+                  <button type="button" class="btn btn-xs btn-danger-text" id="clearClipBtn">清空</button>
+                </div>
               </div>
-              <div class="hint-text">扫码打开网页端，或用 <strong>LanToolbox.apk</strong> 自动发现</div>
-            </div>
-          </div>
-          <div class="disk-meta">
-            <span>共享目录剩余空间</span>
-            <strong id="diskFreeText">--</strong>
-          </div>
-        </section>
+              <div class="clip-form">
+                <textarea id="clipInput" placeholder="输入或粘贴文字，本机复制的文字与 PNG 截图也会自动同步..."></textarea>
+                <button type="button" class="btn btn-primary clip-send-btn" id="sendClipBtn" title="发送（Ctrl+Enter）">
+                  <span>发送</span>
+                  <span class="clip-send-hint">Ctrl+↵</span>
+                </button>
+              </div>
+              <div class="list clip-list" id="clipList">
+                <div class="empty">在电脑任意位置复制文字或截图，或从其他设备发送，这里会即时出现。</div>
+              </div>
+            </section>
 
-        <!-- Computer Audio Stream -->
-        <section class="surface-card card">
-          <div class="card-head">
-            <div class="card-title">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
-              <span>电脑音频转发</span>
-            </div>
-            <button class="btn btn-sm btn-danger" id="audioToggleBtn">停止采集</button>
-          </div>
-          <label class="field-label" for="deviceSelect">采集设备（热切换，即时生效）</label>
-          <select id="deviceSelect"></select>
-          <div class="audio-meta">
-            <span id="audioFormatText">--</span>
-            <span id="audioClientsText">App: 0 · 网页: 0</span>
-          </div>
-          <div class="meter-track"><div class="meter-fill" id="meterFill"></div></div>
-          <div class="audio-status-box" id="audioStatusBox"></div>
-        </section>
+            <!-- File & Folder Transfer -->
+            <section class="surface-card card" id="cardFiles">
+              <div class="card-head">
+                <div class="card-title">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                  <span>局域网文件互传</span>
+                  <span class="card-subtle-meta" id="diskFreeText"></span>
+                </div>
+                <div class="head-actions">
+                  <button type="button" class="btn btn-sm" id="openFolderBtn">打开目录</button>
+                  <button type="button" class="btn btn-sm btn-tonal" id="pickFolderBtn">发送文件夹</button>
+                  <button type="button" class="btn btn-sm btn-primary" id="pickFileBtn">选择文件</button>
+                </div>
+              </div>
 
-        <!-- Phone Microphone Receiver -->
-        <section class="surface-card card">
-          <div class="card-head">
-            <div class="card-title">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-              <span>手机麦克风输入</span>
+              <input type="file" id="fileInput" multiple hidden />
+              <input type="file" id="folderInput" webkitdirectory multiple hidden />
+              <input type="file" id="peerFileInput" multiple hidden />
+
+              <div class="file-card-body">
+                <div class="dropzone is-empty-state" id="dropzone">
+                  <div class="dropzone-body">
+                    <div class="dropzone-icon">
+                      <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    </div>
+                    <div>
+                      <div class="dropzone-title" id="dropzoneTitle">暂无共享文件，拖拽到此处或点击上传</div>
+                      <div class="hint-text dropzone-desc" id="dropzoneDesc">不限单文件大小（预留 200MB 磁盘安全余量）· 文件夹支持 TAR/zstd 流式传输与 Store-ZIP 下载</div>
+                    </div>
+                  </div>
+                  <div class="dropzone-sub-actions">
+                    <button type="button" class="btn btn-xs btn-outlined" id="shareFolderWebBtn">上传文件夹到共享目录</button>
+                  </div>
+                </div>
+
+                <div class="transfer-list" id="localTransfers"></div>
+                <div class="transfer-list" id="remoteTransfers"></div>
+
+                <div class="list file-list is-hidden" id="fileList"></div>
+              </div>
+            </section>
+          </div>
+
+          <!-- Side Column: Soft Tonal Control Cards -->
+          <aside class="bento-side scroll-area">
+            <!-- Mobile QR Connect (Merged URL + NIC Switch) -->
+            <section class="surface-tonal card card-compact" id="cardConnect">
+              <div class="card-head">
+                <div class="card-title">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h6"/></svg>
+                  <span>手机连接</span>
+                </div>
+                <div class="field-tags" id="ipTags"></div>
+              </div>
+              <div class="qr-wrap">
+                <div class="qr-box" id="qrBox"></div>
+                <div class="qr-info">
+                  <div class="qr-lead">扫码直连手机网页端</div>
+                  <div class="qr-sub">免安装即用剪贴板、文件与音频<br />或装 <strong>LanToolbox.apk</strong> 自动发现</div>
+                </div>
+              </div>
+              <div class="qr-controls">
+                <div class="url-copy-row" id="urlCopyRow" title="点击复制连接地址">
+                  <span class="url-copy-text" id="mobileUrlText">加载中...</span>
+                  <button type="button" class="btn btn-icon url-copy-btn" id="copyUrlBtn" aria-label="复制地址" title="复制地址">
+                    <svg class="icon icon-xs" id="copyUrlIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  </button>
+                </div>
+                <div class="nic-row">
+                  <label class="nic-label" for="ipSelect">网卡</label>
+                  <select class="select-compact" id="ipSelect"></select>
+                </div>
+              </div>
+              <div class="guardrail-banner warning" id="subnetGuardrail" role="alert"></div>
+            </section>
+
+            <!-- Computer Audio Stream -->
+            <section class="surface-tonal card card-compact" id="cardAudio">
+              <div class="card-head">
+                <div class="card-title">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+                  <span>电脑音频转发</span>
+                </div>
+                <div class="switch-group">
+                  <span class="status-inline ok" id="audioStateText"><span class="dot live"></span><span>运行中</span></span>
+                  <button type="button" class="m3-switch is-on" role="switch" aria-checked="true" aria-label="电脑音频转发开关" id="audioToggleBtn"></button>
+                </div>
+              </div>
+              <div class="field-row">
+                <label class="field-label" for="deviceSelect">采集设备</label>
+                <div class="field-tags" id="deviceTags"></div>
+              </div>
+              <select class="select-compact" id="deviceSelect"></select>
+              <div class="audio-meta">
+                <span id="audioFormatText">--</span>
+                <span id="audioClientsText">TCP 0 · UDP 0 · 网页 0</span>
+              </div>
+              <div class="vu-meter is-silent" id="audioVuWrap">
+                <div class="vu-track">
+                  <div class="vu-fill" id="meterFill"></div>
+                  <div class="vu-segments" aria-hidden="true"></div>
+                  <div class="vu-peak" id="meterPeak" aria-hidden="true"></div>
+                </div>
+                <div class="vu-caption">
+                  <span class="vu-idle-hint" id="audioIdleHint">当前无声音输入</span>
+                  <span id="audioPeakText"></span>
+                </div>
+              </div>
+              <div class="guardrail-banner warning" id="audioGuardrail" role="alert"></div>
+              <div class="audio-status-box" id="audioStatusBox"></div>
+            </section>
+
+            <!-- Phone Microphone Receiver -->
+            <section class="surface-tonal card card-compact" id="cardMic">
+              <div class="card-head">
+                <div class="card-title">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                  <span>手机麦克风输入</span>
+                </div>
+                <div class="switch-group">
+                  <span class="status-inline" id="micStateText"><span class="dot"></span><span>已暂停</span></span>
+                  <button type="button" class="m3-switch" role="switch" aria-checked="false" aria-label="手机麦克风输入开关" id="micToggleBtn"></button>
+                </div>
+              </div>
+              <div class="field-row">
+                <label class="field-label" for="micDeviceSelect">输出设备</label>
+                <div class="field-tags" id="micDeviceTags"></div>
+              </div>
+              <select class="select-compact" id="micDeviceSelect"></select>
+              <div class="audio-meta">
+                <span id="micFormatText">等待手机端开启</span>
+                <span id="micStatsText">UDP 8084</span>
+              </div>
+              <div class="vu-meter is-silent" id="micVuWrap">
+                <div class="vu-track">
+                  <div class="vu-fill" id="micMeterFill"></div>
+                  <div class="vu-segments" aria-hidden="true"></div>
+                  <div class="vu-peak" id="micMeterPeak" aria-hidden="true"></div>
+                </div>
+                <div class="vu-caption">
+                  <span class="vu-idle-hint" id="micIdleHint">当前无声音输入</span>
+                  <span id="micPeakText"></span>
+                </div>
+              </div>
+              <div class="guardrail-banner warning" id="micGuardrail" role="alert"></div>
+              <div class="audio-status-box show info" id="micStatusBox">聊天/游戏请安装 VB-CABLE 并选 CABLE Input；语音软件选 CABLE Output 作为麦克风。</div>
+            </section>
+          </aside>
+
+          <!-- Full-Width Peers Card (Shown in Peers View) -->
+          <section class="surface-card card" id="cardPeers">
+            <div class="card-head">
+              <div class="card-title">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                <span>局域网在线电脑 (Peers)</span>
+                <span class="tag tag-subtle" id="selfDeviceBadge">本机 --</span>
+              </div>
+              <div class="head-actions">
+                <button type="button" class="btn btn-sm" id="refreshPeersBtn">刷新列表</button>
+              </div>
             </div>
-            <button class="btn btn-sm btn-primary" id="micToggleBtn">开启接收</button>
-          </div>
-          <label class="field-label" for="micDeviceSelect">输出设备（推荐 VB-CABLE 的 CABLE Input）</label>
-          <select id="micDeviceSelect"></select>
-          <div class="audio-meta">
-            <span id="micFormatText">等待手机端开启</span>
-            <span id="micStatsText">UDP 8084</span>
-          </div>
-          <div class="meter-track"><div class="meter-fill" id="micMeterFill"></div></div>
-          <div class="audio-status-box show info" id="micStatusBox">聊天/游戏需安装 VB-CABLE 虚拟声卡并选择 CABLE Input；语音软件选 CABLE Output 作为麦克风。</div>
-        </section>
+
+            <div class="peers-body">
+              <form class="peer-add-row" id="manualPeerForm">
+                <input type="text" id="manualPeerInput" placeholder="手动添加电脑，例如 192.168.1.25:8080" autocomplete="off" />
+                <button class="btn btn-sm btn-tonal" type="submit" id="addPeerBtn">添加电脑</button>
+                <span class="hint-text">同一局域网设备自动通过 UDP 发现；首次互传前需通过 6 位配对码建立令牌。</span>
+              </form>
+
+              <div class="pending-pairs-bar" id="pendingPairsBar"></div>
+
+              <div class="peers-scroll scroll-area">
+                <div class="peers-grid is-empty" id="peersList">
+                  <div class="empty">暂未发现其他在线电脑。请确认对方已启动 LAN Toolbox，或在上方输入 IP:端口 手动添加。</div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Settings Modal (Progressive Disclosure) -->
+  <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-dialog settings">
+      <div class="modal-title">
+        <span class="modal-title-left" id="settingsModalTitle">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>设置</span>
+        </span>
+        <button type="button" class="btn btn-icon sm" id="settingsCloseXBtn" aria-label="关闭设置">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
 
-      <!-- Right Column -->
-      <div class="col">
-        <!-- Shared Clipboard (Text + PNG Screenshot) -->
-        <section class="surface-card card">
-          <div class="card-head">
-            <div class="card-title">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
-              <span>共享剪贴板</span>
-              <span class="tag tag-muted" style="margin-right:0;">文字 + PNG 截图</span>
-            </div>
-            <button class="btn btn-sm btn-danger" id="clearClipBtn">清空</button>
+      <div class="settings-section">
+        <div class="settings-section-title">传输选项</div>
+        <div class="settings-row">
+          <div>
+            <div style="font-size:13px;font-weight:500;">文件夹流式压缩 (zstd)</div>
+            <div class="hint-text">自动模式会对文本/代码启用压缩，媒体与压缩包直传</div>
           </div>
-          <div class="clip-form">
-            <textarea id="clipInput" placeholder="输入或粘贴文字（Ctrl+Enter 快速发送）；本机复制的文字与 PNG 截图也会自动同步到手机与已配对电脑..."></textarea>
-            <button class="btn btn-primary clip-send-btn" id="sendClipBtn">发送</button>
+          <div class="segmented" id="compressionGroup" role="group" aria-label="压缩模式">
+            <button type="button" class="seg-btn active" data-comp="auto">自动</button>
+            <button type="button" class="seg-btn" data-comp="off">关闭</button>
+            <button type="button" class="seg-btn" data-comp="on">开启</button>
           </div>
-          <div class="list clip-list" id="clipList">
-            <div class="empty">在电脑任意位置复制文字或截图，或从其他设备发送，这里会即时出现。</div>
-          </div>
-        </section>
+        </div>
+      </div>
 
-        <!-- File & Folder Transfer -->
-        <section class="surface-card card">
-          <div class="card-head">
-            <div class="card-title">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-              <span>局域网文件互传</span>
-            </div>
-            <div class="head-actions">
-              <button class="btn btn-sm" id="openFolderBtn">打开目录</button>
-              <button class="btn btn-sm btn-tonal" id="pickFolderBtn">发送文件夹</button>
-              <button class="btn btn-sm btn-primary" id="pickFileBtn">选择文件</button>
-            </div>
+      <div class="settings-section">
+        <div class="settings-section-title">服务端口明细</div>
+        <div class="port-grid">
+          <div class="port-chip"><span>HTTP / WS</span><strong id="portHttpText">8080</strong></div>
+          <div class="port-chip"><span>音频 TCP</span><strong id="portTcpText">8081</strong></div>
+          <div class="port-chip"><span>发现 UDP</span><strong id="portDiscoverText">8082</strong></div>
+          <div class="port-chip"><span>音频 UDP</span><strong id="portUdpText">8083</strong></div>
+          <div class="port-chip"><span>麦克风 UDP</span><strong id="portMicText">8084</strong></div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-row">
+          <div class="settings-section-title">共享目录</div>
+          <span class="hint-text num" id="settingsDiskFree">剩余 --</span>
+        </div>
+        <div class="shared-dir-path" id="settingsSharedDir">加载中...</div>
+        <div class="head-actions" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-sm" id="settingsCopyDirBtn">复制路径</button>
+          <button type="button" class="btn btn-sm btn-tonal" id="settingsOpenFolderBtn">打开目录</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">版本与更新</div>
+        <div class="settings-row">
+          <div>
+            <div style="font-size:13px;font-weight:500;">LAN Toolbox <span class="num" id="settingsVersionText">v2.2.0</span></div>
+            <div class="hint-text" id="settingsEngineText">Rust 原生引擎</div>
           </div>
+          <button type="button" class="btn btn-sm btn-outlined" id="settingsUpdateBtn">检查更新</button>
+        </div>
+      </div>
 
-          <div class="file-toolbar">
-            <div class="toolbar-label">
-              <span>文件夹流式压缩 (zstd)</span>
-            </div>
-            <div class="segmented" id="compressionGroup" role="group" aria-label="压缩模式">
-              <button class="seg-btn active" data-comp="auto">自动</button>
-              <button class="seg-btn" data-comp="off">关闭</button>
-              <button class="seg-btn" data-comp="on">开启</button>
-            </div>
-          </div>
-
-          <input type="file" id="fileInput" multiple hidden />
-          <input type="file" id="folderInput" webkitdirectory multiple hidden />
-          <input type="file" id="peerFileInput" multiple hidden />
-
-          <div class="dropzone" id="dropzone">
-            <div class="dropzone-icon">
-              <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            </div>
-            <div style="font-size:14px;font-weight:500;">拖拽文件到这里，或点击上传到共享目录</div>
-            <div class="hint-text" style="margin-top:4px;">不限单文件大小（预留 200MB 磁盘安全余量）· 文件夹支持 TAR/zstd 流式传输与 Store-ZIP 打包下载</div>
-            <div class="dropzone-sub-actions">
-              <button class="btn btn-xs btn-outlined" id="shareFolderWebBtn" type="button">上传文件夹到共享目录</button>
-            </div>
-          </div>
-
-          <div class="transfer-list" id="localTransfers"></div>
-          <div class="transfer-list" id="remoteTransfers"></div>
-
-          <div class="list file-list" id="fileList">
-            <div class="empty">暂无共享文件</div>
-          </div>
-        </section>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="settingsCloseBtn">完成</button>
       </div>
     </div>
-
-    <!-- Full-Width Peers Card -->
-    <section class="surface-card card">
-      <div class="card-head">
-        <div class="card-title">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-          <span>局域网在线电脑 (Peers)</span>
-          <span class="tag tag-muted" id="selfDeviceBadge" style="margin-right:0;">本机 --</span>
-        </div>
-        <div class="head-actions">
-          <button class="btn btn-sm" id="refreshPeersBtn">刷新列表</button>
-        </div>
-      </div>
-
-      <form class="peer-add-row" id="manualPeerForm">
-        <input type="text" id="manualPeerInput" placeholder="手动添加电脑，例如 192.168.1.25:8080" autocomplete="off" />
-        <button class="btn btn-sm btn-tonal" type="submit" id="addPeerBtn">添加电脑</button>
-        <span class="hint-text">同一局域网设备会自动通过 UDP 8082 发现；首次互传前通过 6 位配对码建立加密令牌。</span>
-      </form>
-
-      <div class="pending-pairs-bar" id="pendingPairsBar"></div>
-
-      <div class="peers-grid is-empty" id="peersList">
-        <div class="empty">暂未发现其他在线电脑。请确认对方已启动 LAN Toolbox，或在上方输入 IP:端口 手动添加。</div>
-      </div>
-    </section>
   </div>
 
   <!-- 6-Digit Pairing Dialog -->
@@ -588,11 +1030,18 @@
   <div class="toast" id="toast"></div>
 
   <script>
+    // ── Icons ──
+    const SUN_ICON = '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+    const MOON_ICON = '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    const COPY_ICON = '<svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+    const CHECK_ICON = '<svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+    const WARN_ICON = '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+    const FILE_ICON_SVG = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+    const FOLDER_ICON_SVG = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+    const PC_ICON_SVG = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
+
     // ── Theme Toggle ──
     const THEME_KEY = 'lan-toolbox-theme';
-    const SUN_ICON = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
-    const MOON_ICON = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
-
     function applyTheme(theme) {
       document.documentElement.setAttribute('data-theme', theme);
       const btn = document.getElementById('themeToggleBtn');
@@ -606,6 +1055,24 @@
       const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       try { localStorage.setItem(THEME_KEY, next); } catch {}
       applyTheme(next);
+    });
+
+    // ── Navigation Rail ──
+    const appShell = document.getElementById('appShell');
+    function setActiveView(view) {
+      const valid = ['overview', 'clip', 'files', 'audio', 'peers'];
+      if (!valid.includes(view)) return;
+      appShell.dataset.view = view;
+      document.querySelectorAll('.nav-rail .rail-item').forEach(btn => {
+        const isActive = btn.dataset.view === view;
+        btn.classList.toggle('active', isActive);
+        if (isActive) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+      });
+    }
+    document.querySelector('.nav-rail').addEventListener('click', (e) => {
+      const btn = e.target.closest('.rail-item[data-view]');
+      if (btn) setActiveView(btn.dataset.view);
     });
 
     // ── Toast & Formatting Helpers ──
@@ -625,11 +1092,9 @@
       if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + ' MB';
       return (bytes / 1073741824).toFixed(2) + ' GB';
     }
-
     function fmtSpeed(bps) {
       return fmtSize(Math.max(0, Math.round(bps || 0))) + '/s';
     }
-
     function fmtEta(remainBytes, bps) {
       if (!bps || bps < 1024 || remainBytes <= 0) return '--';
       const sec = Math.ceil(remainBytes / bps);
@@ -639,28 +1104,62 @@
       if (m < 60) return `${m}m${s}s`;
       return `${Math.floor(m / 60)}h${m % 60}m`;
     }
-
     function fmtTime(ts) {
       if (!ts) return '';
       const d = new Date(ts * 1000);
       return d.toTimeString().slice(0, 8);
     }
-
     function esc(s) {
       return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
-
     function sourceMeta(src) {
       if (src === 'pc') return { cls: 'tag-pc', label: '电脑' };
       if (src === 'phone') return { cls: 'tag-phone', label: '手机' };
       if (src && String(src).startsWith('peer')) return { cls: 'tag-peer', label: '局域网电脑' };
-      return { cls: 'tag-muted', label: src || '未知' };
+      return { cls: 'tag-subtle', label: src || '未知' };
+    }
+    function cleanDeviceName(raw) {
+      return String(raw || '')
+        .replace(/^\[\d+\]\s*/, '')
+        .replace(/\s*\((?:虚拟麦\s*[·•]\s*推荐|系统默认|推荐)\)\s*$/g, '')
+        .trim();
+    }
+    function sameSubnet24(ipA, ipB) {
+      const parse = (ip) => {
+        const parts = String(ip || '').trim().split('.');
+        if (parts.length !== 4) return null;
+        const nums = parts.map(Number);
+        if (nums.some(n => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+        return nums;
+      };
+      const a = parse(ipA);
+      const b = parse(ipB);
+      if (!a || !b) return false;
+      return a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+    }
+    function classifyLanIp(ip) {
+      const parts = String(ip || '').split('.').map(Number);
+      if (parts.length === 4 && parts.every(n => Number.isInteger(n) && n >= 0 && n <= 255)) {
+        const [a, b] = parts;
+        if ((a === 192 && b === 168) || a === 10) return '局域网';
+        if (a === 172 && b >= 16 && b <= 31) return '容器/内网';
+        if ((a === 198 && (b === 18 || b === 19)) || (a === 2 && b === 0)) return '代理/虚拟';
+      }
+      return '其他网卡';
     }
 
     // ── App State ──
     let mobileUrl = '';
+    let sharedDirPath = '';
+    let currentVersion = '2.2.0';
+    let currentPrimaryIp = '';
+    let availableIps = [];
     let audioEnabled = true;
     let micEnabled = false;
+    let lastAudioState = null;
+    let lastMicState = null;
+    let audioDevicesCache = [];
+    let micDevicesCache = [];
     let clipboardCache = [];
     let filesCache = [];
     let peersState = { selfDevice: null, peers: [], pendingPairs: [] };
@@ -668,9 +1167,57 @@
     let pendingLocalFolder = null;
     let pendingSendFile = null;
     let pendingUploadPeerId = null;
-    const localUploads = new Map(); // id -> { name, loaded, total, speed, xhr, indeterminate }
+    let copyIconTimer = null;
+    const localUploads = new Map();
 
-    // Compression preference
+    // VU Peak Hold State
+    const vuState = { audioPeak: 0, micPeak: 0, timer: null };
+    function applyVuVisual(wrapId, fillId, peakId, idleHintId, peakTextId, pct, holdPct) {
+      const wrap = document.getElementById(wrapId);
+      const fill = document.getElementById(fillId);
+      const peakEl = document.getElementById(peakId);
+      const hintEl = document.getElementById(idleHintId);
+      const txtEl = document.getElementById(peakTextId);
+      if (!wrap || !fill || !peakEl) return;
+
+      fill.style.width = pct + '%';
+      fill.classList.toggle('active-level', pct > 0 && pct <= 82);
+      fill.classList.toggle('peak-high', pct > 82);
+
+      const isSilent = pct <= 0 && holdPct <= 1;
+      wrap.classList.toggle('is-silent', isSilent);
+      peakEl.classList.toggle('visible', holdPct >= 3);
+      peakEl.style.left = Math.min(99, Math.max(1, holdPct)) + '%';
+
+      if (hintEl) hintEl.textContent = isSilent ? '当前无声音输入' : '输入电平';
+      if (txtEl) txtEl.textContent = isSilent ? '' : `峰值 ${Math.round(holdPct)}%`;
+    }
+    function ensureVuDecayTimer() {
+      if (vuState.timer) return;
+      vuState.timer = setInterval(() => {
+        let dirty = false;
+        if (vuState.audioPeak > 0) {
+          vuState.audioPeak = Math.max(0, vuState.audioPeak - Math.max(1.4, vuState.audioPeak * 0.09));
+          if (vuState.audioPeak < 1) vuState.audioPeak = 0;
+          const pct = lastAudioState ? Math.min(100, Math.round(Math.pow(lastAudioState.peak || 0, 0.5) * 100)) : 0;
+          applyVuVisual('audioVuWrap', 'meterFill', 'meterPeak', 'audioIdleHint', 'audioPeakText', pct, Math.max(pct, vuState.audioPeak));
+          dirty = true;
+        }
+        if (vuState.micPeak > 0) {
+          vuState.micPeak = Math.max(0, vuState.micPeak - Math.max(1.4, vuState.micPeak * 0.09));
+          if (vuState.micPeak < 1) vuState.micPeak = 0;
+          const pct = lastMicState ? Math.min(100, Math.round(Math.pow(lastMicState.peak || 0, 0.5) * 100)) : 0;
+          applyVuVisual('micVuWrap', 'micMeterFill', 'micMeterPeak', 'micIdleHint', 'micPeakText', pct, Math.max(pct, vuState.micPeak));
+          dirty = true;
+        }
+        if (!dirty) {
+          clearInterval(vuState.timer);
+          vuState.timer = null;
+        }
+      }, 65);
+    }
+
+    // ── Compression preference (inside Settings) ──
     const COMP_KEY = 'lan-toolbox-compression';
     let compressionMode = 'auto';
     try {
@@ -695,6 +1242,7 @@
 
     // ── Clipboard Helpers ──
     async function copyText(text) {
+      if (!text) return;
       try {
         await navigator.clipboard.writeText(text);
         toast('已复制到剪贴板');
@@ -709,6 +1257,18 @@
         ta.remove();
         toast('已复制到剪贴板');
       }
+    }
+    async function copyMobileUrlWithFeedback() {
+      if (!mobileUrl) return;
+      await copyText(mobileUrl);
+      const btn = document.getElementById('copyUrlBtn');
+      btn.classList.add('copied');
+      btn.innerHTML = CHECK_ICON;
+      clearTimeout(copyIconTimer);
+      copyIconTimer = setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = COPY_ICON;
+      }, 1400);
     }
 
     async function copyImageByUrl(url) {
@@ -737,11 +1297,23 @@
     }
     document.querySelectorAll('.modal-backdrop').forEach(bd => {
       bd.addEventListener('click', (e) => {
-        if (e.target === bd && bd.id !== 'pairModal') {
-          bd.classList.remove('open');
-        }
+        if (e.target === bd && bd.id !== 'pairModal') bd.classList.remove('open');
       });
     });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        ['settingsModal', 'folderTargetModal', 'sendFilePeerModal', 'lightboxModal'].forEach(id => {
+          closeModal(id);
+        });
+      }
+    });
+    document.getElementById('settingsBtn').addEventListener('click', () => openModal('settingsModal'));
+    document.getElementById('settingsCloseBtn').addEventListener('click', () => closeModal('settingsModal'));
+    document.getElementById('settingsCloseXBtn').addEventListener('click', () => closeModal('settingsModal'));
+    document.getElementById('settingsOpenFolderBtn').addEventListener('click', () => {
+      fetch('/api/files/open-folder', { method: 'POST' });
+    });
+    document.getElementById('settingsCopyDirBtn').addEventListener('click', () => copyText(sharedDirPath));
     document.getElementById('lightboxCloseBtn').addEventListener('click', () => closeModal('lightboxModal'));
     document.getElementById('folderModalCloseBtn').addEventListener('click', () => closeModal('folderTargetModal'));
     document.getElementById('folderModalWebUploadBtn').addEventListener('click', () => {
@@ -758,7 +1330,7 @@
       openModal('lightboxModal');
     }
 
-    // ── Zero-Dependency POSIX ustar Store-TAR Builder (with GNU LongLink for >100B UTF-8 paths) ──
+    // ── Zero-Dependency POSIX ustar Store-TAR Builder ──
     const tarEncoder = new TextEncoder();
     function tarWriteStr(buf, offset, len, str) {
       const bytes = tarEncoder.encode(str);
@@ -771,7 +1343,7 @@
       buf[offset + len - 1] = 0;
     }
     function tarFinalizeChecksum(header) {
-      for (let i = 148; i < 156; i++) header[i] = 32; // spaces
+      for (let i = 148; i < 156; i++) header[i] = 32;
       let sum = 0;
       for (let i = 0; i < 512; i++) sum += header[i];
       const chk = sum.toString(8).padStart(6, '0');
@@ -787,7 +1359,7 @@
       tarWriteStr(hdr, 116, 8, '0000000\0');
       tarWriteOctal(hdr, 124, 12, pathBytes.length + 1);
       tarWriteStr(hdr, 136, 12, '00000000000\0');
-      hdr[156] = 76; // 'L'
+      hdr[156] = 76;
       tarWriteStr(hdr, 257, 6, 'ustar\0');
       tarWriteStr(hdr, 263, 2, '00');
       tarFinalizeChecksum(hdr);
@@ -810,7 +1382,7 @@
       tarWriteStr(hdr, 116, 8, '0000000\0');
       tarWriteOctal(hdr, 124, 12, isDir ? 0 : size);
       tarWriteOctal(hdr, 136, 12, mtimeSec);
-      hdr[156] = isDir ? 53 : 48; // '5' dir, '0' file
+      hdr[156] = isDir ? 53 : 48;
       tarWriteStr(hdr, 257, 6, 'ustar\0');
       tarWriteStr(hdr, 263, 2, '00');
       tarFinalizeChecksum(hdr);
@@ -834,7 +1406,6 @@
         if (!rel) continue;
         const segs = rel.split('/');
         if (!rootName) rootName = segs[0] || 'folder';
-        // Emit parent directories once
         let cur = '';
         for (let i = 0; i < segs.length - 1; i++) {
           cur = cur ? `${cur}/${segs[i]}` : segs[i];
@@ -845,14 +1416,14 @@
         }
         const mtimeSec = Math.floor((file.lastModified || Date.now()) / 1000);
         tarAppendEntryHeaders(parts, rel, file.size, mtimeSec, false);
-        parts.push(file); // lazy File slice reference, zero RAM copy!
+        parts.push(file);
         const rem = file.size % 512;
         if (rem !== 0) parts.push(new Uint8Array(512 - rem));
         fileCount++;
       }
 
       if (!fileCount) return null;
-      parts.push(new Uint8Array(1024)); // EOF double zero blocks
+      parts.push(new Uint8Array(1024));
       return {
         rootName: rootName || 'folder',
         fileCount,
@@ -860,24 +1431,146 @@
       };
     }
 
+    // ── Device Role Tags & Guardrails (P0) ──
+    function setStatusInline(el, dotCls, textCls, label) {
+      if (!el) return;
+      el.className = textCls ? `status-inline ${textCls}` : 'status-inline';
+      el.innerHTML = `<span class="dot ${dotCls}"></span><span>${esc(label)}</span>`;
+    }
+
+    function renderIpTags() {
+      const box = document.getElementById('ipTags');
+      if (!box) return;
+      if (availableIps.length && currentPrimaryIp === availableIps[0]) {
+        box.innerHTML = '<span class="tag tag-success">推荐</span>';
+      } else if (currentPrimaryIp) {
+        box.innerHTML = `<span class="tag tag-subtle">${esc(classifyLanIp(currentPrimaryIp))}</span>`;
+      } else {
+        box.innerHTML = '';
+      }
+    }
+
+    function renderAudioDeviceTags() {
+      const sel = document.getElementById('deviceSelect');
+      const box = document.getElementById('deviceTags');
+      if (!sel || !box) return;
+      const idx = sel.value !== '' ? Number(sel.value) : null;
+      const d = audioDevicesCache.find(x => x.index === idx);
+      if (!d) {
+        box.innerHTML = '';
+        sel.title = '';
+        return;
+      }
+      sel.title = cleanDeviceName(d.name);
+      box.innerHTML = d.isDefault ? '<span class="tag tag-subtle">系统默认</span>' : '';
+    }
+
+    function renderMicDeviceTags() {
+      const sel = document.getElementById('micDeviceSelect');
+      const box = document.getElementById('micDeviceTags');
+      if (!sel || !box) return;
+      const idx = sel.value !== '' ? Number(sel.value) : null;
+      const d = micDevicesCache.find(x => x.index === idx);
+      if (!d) {
+        box.innerHTML = '';
+        sel.title = '';
+        return;
+      }
+      sel.title = cleanDeviceName(d.name);
+      const tags = [];
+      if (d.isVirtualCable) {
+        tags.push('<span class="tag tag-success">推荐</span>');
+        tags.push('<span class="tag tag-subtle">虚拟麦</span>');
+      } else if (d.isDefault) {
+        tags.push('<span class="tag tag-subtle">系统默认</span>');
+      }
+      box.innerHTML = tags.join('');
+    }
+
+    function updateEchoGuardrail() {
+      const a = lastAudioState;
+      const m = lastMicState;
+      const aActive = !!(a && (a.enabled || a.running));
+      const mActive = !!(m && (m.enabled || m.running));
+      const sameDevice = a && m
+        && typeof a.deviceIndex === 'number'
+        && typeof m.deviceIndex === 'number'
+        && a.deviceIndex === m.deviceIndex;
+      const shouldWarn = !!(sameDevice && aActive && mActive);
+      const html = shouldWarn
+        ? `<div class="guardrail-banner-content">${WARN_ICON}<span>采集与麦克风输出为同一设备，可能产生回声/啸叫，建议切回扬声器</span></div>`
+        : '';
+
+      ['audioGuardrail', 'micGuardrail'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle('show', shouldWarn);
+        el.innerHTML = html;
+      });
+    }
+
+    function updateSubnetGuardrail() {
+      const el = document.getElementById('subnetGuardrail');
+      if (!el) return;
+      const m = lastMicState;
+      const srcIp = m && m.receiving && m.sourceIp ? String(m.sourceIp).trim() : '';
+      if (!srcIp || !currentPrimaryIp || sameSubnet24(currentPrimaryIp, srcIp)) {
+        el.classList.remove('show');
+        el.innerHTML = '';
+        return;
+      }
+      const match = availableIps.find(ip => sameSubnet24(ip, srcIp));
+      if (!match) {
+        el.classList.remove('show');
+        el.innerHTML = '';
+        return;
+      }
+      el.classList.add('show');
+      el.innerHTML = `
+        <div class="guardrail-banner-content">${WARN_ICON}<span>检测到手机位于同网段 <strong>${esc(match)}</strong></span></div>
+        <button type="button" class="btn btn-xs btn-warning" data-switch-ip="${esc(match)}">一键切换</button>`;
+    }
+
+    document.getElementById('subnetGuardrail').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-switch-ip]');
+      if (!btn) return;
+      const targetIp = btn.dataset.switchIp;
+      if (targetIp) {
+        loadInfo(targetIp);
+        toast(`已切换网卡至 ${targetIp}`);
+      }
+    });
+
     // ── Audio Status UI ──
     function updateAudioUI(a) {
       if (!a) return;
+      lastAudioState = a;
       audioEnabled = !!a.enabled;
-      const btn = document.getElementById('audioToggleBtn');
-      btn.textContent = audioEnabled ? '停止采集' : '开启采集';
-      btn.className = audioEnabled ? 'btn btn-sm btn-danger' : 'btn btn-sm btn-primary';
+      const sw = document.getElementById('audioToggleBtn');
+      sw.classList.toggle('is-on', audioEnabled);
+      sw.setAttribute('aria-checked', audioEnabled ? 'true' : 'false');
+
+      const stateEl = document.getElementById('audioStateText');
+      if (a.error && String(a.error).trim()) {
+        setStatusInline(stateEl, 'err', 'err', '异常');
+      } else if (a.running) {
+        setStatusInline(stateEl, 'live', 'ok', '运行中');
+      } else if (audioEnabled) {
+        setStatusInline(stateEl, 'warn', 'warn', '等待设备');
+      } else {
+        setStatusInline(stateEl, '', '', '已暂停');
+      }
+
       document.getElementById('audioFormatText').textContent = a.running
         ? `${(a.sampleRate / 1000).toFixed(1)} kHz · ${a.channels}ch · 32f`
         : (audioEnabled ? '等待音频设备...' : '已暂停');
       document.getElementById('audioClientsText').textContent =
-        `TCP: ${a.appClients || 0} · UDP: ${a.udpClients || 0} · 网页: ${a.webAudioClients || 0}`;
+        `TCP ${a.appClients || 0} · UDP ${a.udpClients || 0} · 网页 ${a.webAudioClients || 0}`;
 
       const pct = Math.min(100, Math.round(Math.pow(a.peak || 0, 0.5) * 100));
-      const fill = document.getElementById('meterFill');
-      fill.style.width = pct + '%';
-      fill.classList.toggle('active-level', pct > 0 && pct <= 85);
-      fill.classList.toggle('peak-high', pct > 85);
+      if (pct >= vuState.audioPeak) vuState.audioPeak = pct;
+      applyVuVisual('audioVuWrap', 'meterFill', 'meterPeak', 'audioIdleHint', 'audioPeakText', pct, Math.max(pct, vuState.audioPeak));
+      if (vuState.audioPeak > 0) ensureVuDecayTimer();
 
       const box = document.getElementById('audioStatusBox');
       const errMsg = (a.error || '').trim();
@@ -886,20 +1579,44 @@
         box.textContent = errMsg;
       } else if (!audioEnabled) {
         box.className = 'audio-status-box show info';
-        box.textContent = '音频转发已手动暂停，点击右上角「开启采集」即可恢复。';
+        box.textContent = '音频转发已暂停，拨动右上角开关即可恢复。';
       } else {
         box.className = 'audio-status-box';
         box.textContent = '';
       }
+
+      if (typeof a.deviceIndex === 'number') {
+        const sel = document.getElementById('deviceSelect');
+        if (sel && sel.value !== String(a.deviceIndex)) {
+          const exists = Array.from(sel.options).some(o => o.value === String(a.deviceIndex));
+          if (exists) sel.value = String(a.deviceIndex);
+        }
+        renderAudioDeviceTags();
+      }
+      updateEchoGuardrail();
     }
 
     // ── Mic Receiver UI ──
     function updateMicUI(m) {
       if (!m) return;
+      lastMicState = m;
       micEnabled = !!m.enabled;
-      const btn = document.getElementById('micToggleBtn');
-      btn.textContent = micEnabled ? '停止接收' : '开启接收';
-      btn.className = micEnabled ? 'btn btn-sm btn-danger' : 'btn btn-sm btn-primary';
+      const sw = document.getElementById('micToggleBtn');
+      sw.classList.toggle('is-on', micEnabled);
+      sw.setAttribute('aria-checked', micEnabled ? 'true' : 'false');
+
+      const stateEl = document.getElementById('micStateText');
+      if (m.error && String(m.error).trim()) {
+        setStatusInline(stateEl, 'err', 'err', '异常');
+      } else if (m.receiving) {
+        setStatusInline(stateEl, 'live', 'ok', '接收中');
+      } else if (m.enabled && m.running) {
+        setStatusInline(stateEl, 'ok', 'ok', '等待推流');
+      } else if (micEnabled) {
+        setStatusInline(stateEl, 'warn', 'warn', '启动中');
+      } else {
+        setStatusInline(stateEl, '', '', '已暂停');
+      }
 
       const fmtEl = document.getElementById('micFormatText');
       if (m.receiving) {
@@ -919,10 +1636,9 @@
         rx > 0 ? `收包 ${rx} · 丢包 ${lossPct}%` : 'UDP 8084';
 
       const pct = Math.min(100, Math.round(Math.pow(m.peak || 0, 0.5) * 100));
-      const fill = document.getElementById('micMeterFill');
-      fill.style.width = pct + '%';
-      fill.classList.toggle('active-level', pct > 0 && pct <= 85);
-      fill.classList.toggle('peak-high', pct > 85);
+      if (pct >= vuState.micPeak) vuState.micPeak = pct;
+      applyVuVisual('micVuWrap', 'micMeterFill', 'micMeterPeak', 'micIdleHint', 'micPeakText', pct, Math.max(pct, vuState.micPeak));
+      if (vuState.micPeak > 0) ensureVuDecayTimer();
 
       const box = document.getElementById('micStatusBox');
       const errMsg = (m.error || '').trim();
@@ -931,14 +1647,25 @@
         box.textContent = errMsg;
       } else if (micEnabled && m.running && !m.isVirtualCable) {
         box.className = 'audio-status-box show info';
-        box.textContent = '当前输出不是虚拟声卡；若选择物理扬声器请戴耳机防止啸叫。聊天/游戏请安装 VB-CABLE 并选 CABLE Input。';
+        box.textContent = '当前不是虚拟声卡；若使用扬声器请戴耳机防止啸叫，推荐安装 VB-CABLE 选 CABLE Input。';
       } else if (!m.isVirtualCable) {
         box.className = 'audio-status-box show info';
-        box.textContent = '提示：未检测到 VB-CABLE 虚拟声卡。安装后在此选 CABLE Input，在游戏/微信选 CABLE Output 作为麦克风。';
+        box.textContent = '未检测到 VB-CABLE：安装后在此选 CABLE Input，在聊天/游戏选 CABLE Output 作麦克风。';
       } else {
         box.className = 'audio-status-box show info';
         box.textContent = '已就绪：聊天/游戏软件里将麦克风输入设为 CABLE Output 即可。';
       }
+
+      if (typeof m.deviceIndex === 'number') {
+        const sel = document.getElementById('micDeviceSelect');
+        if (sel && sel.value !== String(m.deviceIndex)) {
+          const exists = Array.from(sel.options).some(o => o.value === String(m.deviceIndex));
+          if (exists) sel.value = String(m.deviceIndex);
+        }
+        renderMicDeviceTags();
+      }
+      updateEchoGuardrail();
+      updateSubnetGuardrail();
     }
 
     // ── Transfer Stats & Progress ──
@@ -988,14 +1715,14 @@
         html.push(`
           <div class="transfer-card">
             <div class="transfer-head">
-              <span class="tag tag-pc" style="margin-right:0;">${u.label || '↑ 上传'}</span>
+              <span class="tag tag-pc" style="margin-right:0;">${esc(u.label || '↑ 上传')}</span>
               <div class="transfer-name" title="${esc(u.name)}">${esc(u.name)}</div>
               <span class="transfer-speed">${fmtSpeed(u.speed)}</span>
-              ${u.xhr ? `<button class="btn btn-xs btn-danger" data-cancel-upload="${esc(id)}">取消</button>` : ''}
+              ${u.xhr ? `<button type="button" class="btn btn-xs btn-danger" data-cancel-upload="${esc(id)}">取消</button>` : ''}
             </div>
             <div class="progress-track"><div class="progress-fill ${u.indeterminate ? 'indeterminate' : ''}" style="width:${pct.toFixed(1)}%;"></div></div>
             <div class="transfer-meta">
-              <span>${u.indeterminate ? (u.metaText || '正在流式发送...') : `${fmtSize(u.loaded)} / ${fmtSize(u.total)} (${pct.toFixed(1)}%)`}</span>
+              <span>${u.indeterminate ? esc(u.metaText || '正在流式发送...') : `${fmtSize(u.loaded)} / ${fmtSize(u.total)} (${pct.toFixed(1)}%)`}</span>
               <span>${u.indeterminate ? '' : `剩余 ${fmtEta(u.total - u.loaded, u.speed)}`}</span>
             </div>
           </div>`);
@@ -1010,77 +1737,88 @@
       if (u && u.xhr) u.xhr.abort();
     });
 
-    function classifyLanIp(ip) {
-      const parts = String(ip || '').split('.').map(Number);
-      if (parts.length === 4 && parts.every(n => Number.isInteger(n) && n >= 0 && n <= 255)) {
-        const [a, b] = parts;
-        if ((a === 192 && b === 168) || a === 10) return '局域网';
-        if (a === 172 && b >= 16 && b <= 31) return '局域网 / 容器';
-        if ((a === 198 && (b === 18 || b === 19)) || (a === 2 && b === 0)) return '代理 / 虚拟网卡';
-      }
-      return '其他网卡';
-    }
-
     // ── Info & Audio Devices ──
     async function loadInfo(selectedIp = '') {
       const url = selectedIp ? `/api/info?ip=${encodeURIComponent(selectedIp)}` : '/api/info';
       const res = await fetch(url);
       const data = await res.json();
-      mobileUrl = data.mobileUrl;
+      mobileUrl = data.mobileUrl || '';
+      currentPrimaryIp = data.primaryIp || '';
+      availableIps = Array.isArray(data.ips) ? data.ips : [];
+      sharedDirPath = data.sharedDir || '';
+
       if (data.version) {
-        document.getElementById('updateBtn').textContent = `v${data.version} · 检查更新`;
+        currentVersion = data.version;
+        const btn = document.getElementById('updateBtn');
+        if (!btn.classList.contains('btn-warning')) {
+          document.getElementById('updateBtnText').textContent = `v${data.version}`;
+        }
+        document.getElementById('railVersionText').textContent = `v${data.version.split('.').slice(0, 2).join('.')}`;
+        document.getElementById('settingsVersionText').textContent = `v${data.version}`;
       }
       const engineLabel = data.engine === 'rust' ? 'Rust 原生引擎' : '极速局域网引擎';
-      document.getElementById('hostSubtitle').textContent = `主机 ${data.hostname} · ${engineLabel}`;
-      const urlChip = document.getElementById('mobileUrlText');
-      urlChip.textContent = data.mobileUrl;
-      urlChip.title = data.mobileUrl;
-      const udpPort = data.udpAudioPort || 8083;
-      document.getElementById('tcpPortText').textContent = `${data.tcpPort}/${udpPort}`;
-      document.getElementById('qrBox').innerHTML = data.qrSvg;
+      document.getElementById('hostSubtitle').textContent = `${data.hostname} · ${engineLabel}`;
+      document.getElementById('settingsEngineText').textContent = `${engineLabel} · 主机 ${data.hostname || '--'}`;
+
+      const urlText = document.getElementById('mobileUrlText');
+      urlText.textContent = mobileUrl;
+      urlText.title = mobileUrl;
+      document.getElementById('qrBox').innerHTML = data.qrSvg || '';
+
+      // Populate Settings ports & shared dir
+      document.getElementById('portHttpText').textContent = String(data.httpPort || 8080);
+      document.getElementById('portTcpText').textContent = String(data.tcpPort || 8081);
+      document.getElementById('portDiscoverText').textContent = String(data.discoverPort || 8082);
+      document.getElementById('portUdpText').textContent = String(data.udpAudioPort || 8083);
+      document.getElementById('portMicText').textContent = String(data.micPort || 8084);
+      document.getElementById('settingsSharedDir').textContent = sharedDirPath || '--';
+
       if (typeof data.diskFreeBytes === 'number' && data.diskFreeBytes > 0) {
-        document.getElementById('diskFreeText').textContent = fmtSize(data.diskFreeBytes);
+        const freeLabel = `剩余 ${fmtSize(data.diskFreeBytes)}`;
+        document.getElementById('diskFreeText').textContent = freeLabel;
+        document.getElementById('settingsDiskFree').textContent = freeLabel;
       }
 
+      // Clean NIC select (no redundant "(推荐)" clutter inside option text)
       const ipSel = document.getElementById('ipSelect');
-      const ips = data.ips || [];
       ipSel.innerHTML = '';
-      if (!ips.length && data.primaryIp) {
+      const listIps = availableIps.length ? availableIps : (currentPrimaryIp ? [currentPrimaryIp] : []);
+      listIps.forEach((ip) => {
         const opt = document.createElement('option');
-        opt.value = data.primaryIp;
-        opt.textContent = `${data.primaryIp} (推荐)`;
+        opt.value = ip;
+        opt.textContent = `${ip} · ${classifyLanIp(ip)}`;
+        if (ip === currentPrimaryIp) opt.selected = true;
         ipSel.appendChild(opt);
-      } else {
-        ips.forEach((ip, idx) => {
-          const opt = document.createElement('option');
-          opt.value = ip;
-          opt.textContent = `${ip} (${idx === 0 ? '推荐' : classifyLanIp(ip)})`;
-          if (ip === data.primaryIp) opt.selected = true;
-          ipSel.appendChild(opt);
-        });
-      }
+      });
+      ipSel.title = currentPrimaryIp;
+      renderIpTags();
 
+      // Clean audio capture device select (strip [N] prefix and trailing badges)
+      audioDevicesCache = data.devices || [];
       const sel = document.getElementById('deviceSelect');
       sel.innerHTML = '';
-      (data.devices || []).forEach(d => {
+      audioDevicesCache.forEach(d => {
         const opt = document.createElement('option');
         opt.value = d.index;
-        opt.textContent = `[${d.index}] ${d.name}${d.isDefault ? ' (系统默认)' : ''}`;
+        opt.textContent = cleanDeviceName(d.name);
         if (data.audio && d.index === data.audio.deviceIndex) opt.selected = true;
         sel.appendChild(opt);
       });
+      renderAudioDeviceTags();
       updateAudioUI(data.audio);
 
+      // Clean mic output device select
+      micDevicesCache = data.micDevices || [];
       const micSel = document.getElementById('micDeviceSelect');
       micSel.innerHTML = '';
-      (data.micDevices || []).forEach(d => {
+      micDevicesCache.forEach(d => {
         const opt = document.createElement('option');
         opt.value = d.index;
-        const badge = d.isVirtualCable ? ' (虚拟麦 · 推荐)' : (d.isDefault ? ' (系统默认)' : '');
-        opt.textContent = `[${d.index}] ${d.name}${badge}`;
+        opt.textContent = cleanDeviceName(d.name);
         if (data.mic && d.index === data.mic.deviceIndex) opt.selected = true;
         micSel.appendChild(opt);
       });
+      renderMicDeviceTags();
       updateMicUI(data.mic);
     }
 
@@ -1108,12 +1846,12 @@
                 <img class="clip-thumb" src="${imgUrl}" alt="剪贴板截图" data-preview-idx="${idx}" loading="lazy" />
                 <div class="item-sub">
                   <span class="tag ${meta.cls}">${esc(meta.label)}</span>
-                  <span class="tag tag-img">PNG 截图</span>
+                  <span class="tag tag-subtle">PNG 截图</span>
                   <span>${fmtTime(item.created_at)}${esc(sizeStr)}</span>
                 </div>
               </div>
               <div class="item-actions">
-                <button class="btn btn-sm btn-tonal" data-copy-img-idx="${idx}">复制</button>
+                <button type="button" class="btn btn-sm btn-tonal" data-copy-img-idx="${idx}">复制</button>
                 <a class="btn btn-sm" href="${imgUrl}" download="clipboard-${encodeURIComponent(item.imageId)}.png">下载</a>
               </div>
             </div>`;
@@ -1125,7 +1863,7 @@
               <div class="item-sub"><span class="tag ${meta.cls}">${esc(meta.label)}</span><span>${fmtTime(item.created_at)}</span></div>
             </div>
             <div class="item-actions">
-              <button class="btn btn-sm btn-tonal" data-copy-idx="${idx}">复制</button>
+              <button type="button" class="btn btn-sm btn-tonal" data-copy-idx="${idx}">复制</button>
             </div>
           </div>`;
       }).join('');
@@ -1159,16 +1897,26 @@
       renderClipList(data.items);
     }
 
-    // ── Shared Files & Folders ──
-    const FILE_ICON_SVG = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
-    const FOLDER_ICON_SVG = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
-
+    // ── Shared Files & Folders (Unified Empty State) ──
     function renderFilesList() {
       const box = document.getElementById('fileList');
+      const dz = document.getElementById('dropzone');
+      const dzTitle = document.getElementById('dropzoneTitle');
+
       if (!filesCache.length) {
-        box.innerHTML = '<div class="empty">暂无共享文件</div>';
+        dz.classList.add('is-empty-state');
+        dz.classList.remove('compact');
+        dzTitle.textContent = '暂无共享文件，拖拽到此处或点击上传';
+        box.classList.add('is-hidden');
+        box.innerHTML = '';
         return;
       }
+
+      dz.classList.remove('is-empty-state');
+      dz.classList.add('compact');
+      dzTitle.textContent = '拖拽文件到此处，或点击上传';
+      box.classList.remove('is-hidden');
+
       const hasPairedPeers = (peersState.peers || []).some(p => p.paired);
       box.innerHTML = filesCache.map(f => {
         const meta = sourceMeta(f.source);
@@ -1178,9 +1926,9 @@
           ? `/api/files/download-folder/${encodeURIComponent(f.id)}`
           : `/api/files/download/${encodeURIComponent(f.id)}`;
         const dlText = isDir ? '打包下载' : '下载';
-        const folderTag = isDir ? `<span class="tag tag-folder">文件夹 · ${f.fileCount || 0} 项</span>` : '';
+        const folderTag = isDir ? `<span class="tag tag-folder">文件夹 · ${Number(f.fileCount) || 0} 项</span>` : '';
         const pushBtn = (!isDir && hasPairedPeers)
-          ? `<button class="btn btn-sm" data-send-file-id="${esc(f.id)}" title="直推到已配对电脑">发给电脑</button>`
+          ? `<button type="button" class="btn btn-sm" data-send-file-id="${esc(f.id)}" title="直推到已配对电脑">发给电脑</button>`
           : '';
         return `
           <div class="item">
@@ -1196,7 +1944,7 @@
             <div class="item-actions">
               ${pushBtn}
               <a class="btn btn-sm btn-tonal" href="${dlHref}" ${isDir ? '' : 'download'} data-dl-name="${esc(f.name)}" data-dl-dir="${isDir ? '1' : '0'}">${dlText}</a>
-              <button class="btn btn-sm btn-danger" data-del-id="${esc(f.id)}">删除</button>
+              <button type="button" class="btn btn-sm btn-danger" data-del-id="${esc(f.id)}">删除</button>
             </div>
           </div>`;
       }).join('');
@@ -1289,8 +2037,7 @@
 
     async function uploadFiles(fileList) {
       if (!fileList || !fileList.length) return;
-      const arr = Array.from(fileList);
-      for (const file of arr) {
+      for (const file of Array.from(fileList)) {
         await uploadSingleFile(file);
       }
       loadFiles();
@@ -1375,7 +2122,6 @@
     }
 
     // ── Peers & 6-Digit Pairing ──
-    const PC_ICON_SVG = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
     const SYNC_MODES = [
       { value: 'bidirectional', label: '双向' },
       { value: 'send_only', label: '仅发' },
@@ -1390,9 +2136,17 @@
         document.getElementById('selfDeviceBadge').textContent = `${self.name || '本机'} · ${shortId}`;
       }
 
-      // Pending pair requests bar
       const pendingBar = document.getElementById('pendingPairsBar');
       const pending = peersState.pendingPairs || [];
+      const railBadge = document.getElementById('peersRailBadge');
+      if (pending.length > 0) {
+        railBadge.textContent = String(pending.length);
+        railBadge.classList.add('show');
+      } else {
+        railBadge.textContent = '';
+        railBadge.classList.remove('show');
+      }
+
       if (!pending.length) {
         pendingBar.innerHTML = '';
       } else {
@@ -1404,7 +2158,7 @@
           return `
             <div class="pending-pair-item">
               <span>${esc(text)}</span>
-              <button class="btn btn-xs btn-primary" data-open-pair="${esc(p.sessionId)}">${isIncoming ? '输入配对码' : '查看'}</button>
+              <button type="button" class="btn btn-xs btn-primary" data-open-pair="${esc(p.sessionId)}">${isIncoming ? '输入配对码' : '查看'}</button>
             </div>`;
         }).join('');
       }
@@ -1421,14 +2175,14 @@
         const isLive = !!p.connected || !!p.online;
         const statusTag = p.connected
           ? '<span class="tag tag-peer">已连接</span>'
-          : (p.online ? '<span class="tag tag-pc">在线</span>' : '<span class="tag tag-muted">离线</span>');
+          : (p.online ? '<span class="tag tag-pc">在线</span>' : '<span class="tag tag-subtle">离线</span>');
         const pairTag = p.paired
           ? '<span class="tag tag-peer">已配对</span>'
-          : '<span class="tag tag-muted">未配对</span>';
+          : '<span class="tag tag-subtle">未配对</span>';
         const originTag = p.discovered
-          ? '<span class="tag tag-muted">自动发现</span>'
-          : (p.manual ? '<span class="tag tag-muted">手动添加</span>' : '');
-        const verTag = p.version ? `<span class="tag tag-muted">v${esc(p.version)}</span>` : '';
+          ? '<span class="tag tag-subtle">自动发现</span>'
+          : (p.manual ? '<span class="tag tag-subtle">手动添加</span>' : '');
+        const verTag = p.version ? `<span class="tag tag-subtle">v${esc(p.version)}</span>` : '';
 
         const modeSeg = p.paired ? `
           <div class="segmented" role="group" aria-label="同步模式">
@@ -1479,7 +2233,6 @@
         renderPeers();
         renderFilesList();
 
-        // Keep open pair modal synced if session disappeared
         if (activePairSessionId) {
           const found = peersState.pendingPairs.find(p => p.sessionId === activePairSessionId);
           if (!found) {
@@ -1506,13 +2259,7 @@
         actions.innerHTML = `
           <button type="button" class="btn btn-danger" id="pairRejectBtn">拒绝</button>
           <button type="button" class="btn btn-primary" id="pairConfirmBtn">确认配对</button>`;
-        setTimeout(() => {
-          const inp = document.getElementById('pairCodeInput');
-          if (inp) inp.focus();
-        }, 60);
-
-        document.getElementById('pairRejectBtn').onclick = () => respondPair(pair.sessionId, false, '');
-        document.getElementById('pairConfirmBtn').onclick = () => {
+        const submitConfirm = () => {
           const code = (document.getElementById('pairCodeInput').value || '').trim();
           if (!/^\d{6}$/.test(code)) {
             document.getElementById('pairErrorText').textContent = '请输入完整的 6 位数字配对码';
@@ -1520,6 +2267,15 @@
           }
           respondPair(pair.sessionId, true, code);
         };
+        const codeInput = document.getElementById('pairCodeInput');
+        if (codeInput) {
+          codeInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); submitConfirm(); }
+          });
+          setTimeout(() => codeInput.focus(), 60);
+        }
+        document.getElementById('pairRejectBtn').addEventListener('click', () => respondPair(pair.sessionId, false, ''));
+        document.getElementById('pairConfirmBtn').addEventListener('click', submitConfirm);
       } else {
         title.textContent = '正在等待对方确认';
         body.innerHTML = `
@@ -1529,11 +2285,11 @@
         actions.innerHTML = `
           <button type="button" class="btn btn-outlined" id="pairCancelBtn">取消请求</button>
           <button type="button" class="btn btn-tonal" id="pairHideBtn">后台等待</button>`;
-        document.getElementById('pairCancelBtn').onclick = () => respondPair(pair.sessionId, false, '');
-        document.getElementById('pairHideBtn').onclick = () => {
+        document.getElementById('pairCancelBtn').addEventListener('click', () => respondPair(pair.sessionId, false, ''));
+        document.getElementById('pairHideBtn').addEventListener('click', () => {
           activePairSessionId = null;
           closeModal('pairModal');
-        };
+        });
       }
       openModal('pairModal');
     }
@@ -1588,11 +2344,8 @@
           }),
         });
         const data = await res.json();
-        if (!res.ok || data.ok === false) {
-          toast(data.error || '发送文件夹失败');
-        } else {
-          toast(`已发送文件夹：${folderInfo.name}`);
-        }
+        if (!res.ok || data.ok === false) toast(data.error || '发送文件夹失败');
+        else toast(`已发送文件夹：${folderInfo.name}`);
       } catch {
         toast('发送文件夹请求失败');
       } finally {
@@ -1628,7 +2381,7 @@
       const hint = document.getElementById('folderTargetHint');
       const list = document.getElementById('folderTargetList');
       if (!paired.length) {
-        hint.textContent = '当前尚未配对其他电脑。你可以先在下方「局域网在线电脑」完成配对，或改用浏览器上传到共享目录供手机打包下载。';
+        hint.textContent = '当前尚未配对其他电脑。你可以先在「电脑」视图完成配对，或改用浏览器上传到共享目录供手机打包下载。';
         list.innerHTML = '';
       } else {
         hint.textContent = '请选择要直推的目标电脑（对方将零确认直接接收至 SharedFiles）：';
@@ -1678,7 +2431,6 @@
       sendExistingFileToPeer(btn.dataset.sendfilePeer, f.id, f.name);
     });
 
-    // Pending pairs click delegation
     document.getElementById('pendingPairsBar').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-open-pair]');
       if (!btn) return;
@@ -1686,16 +2438,13 @@
       if (p) openPairModal(p);
     });
 
-    // Peers card event delegation
     document.getElementById('peersList').addEventListener('click', async (e) => {
       const modeBtn = e.target.closest('[data-peer-mode]');
       if (modeBtn) {
-        const peerId = modeBtn.dataset.peerMode;
-        const syncMode = modeBtn.dataset.mode;
-        const res = await fetch(`/api/peers/${encodeURIComponent(peerId)}/mode`, {
+        const res = await fetch(`/api/peers/${encodeURIComponent(modeBtn.dataset.peerMode)}/mode`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ syncMode }),
+          body: JSON.stringify({ syncMode: modeBtn.dataset.mode }),
         });
         if (res.ok) {
           toast('已更新同步模式');
@@ -1708,16 +2457,14 @@
 
       const pairBtn = e.target.closest('[data-peer-pair]');
       if (pairBtn) {
-        const peerId = pairBtn.dataset.peerPair;
         const res = await fetch('/api/peers/pair/request', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ peerId }),
+          body: JSON.stringify({ peerId: pairBtn.dataset.peerPair }),
         });
         const data = await res.json();
-        if (!res.ok || data.ok === false) {
-          toast(data.error || '发起配对失败');
-        } else if (data.pair) {
+        if (!res.ok || data.ok === false) toast(data.error || '发起配对失败');
+        else if (data.pair) {
           openPairModal(data.pair);
           loadPeers();
         }
@@ -1726,8 +2473,7 @@
 
       const removeBtn = e.target.closest('[data-peer-remove]');
       if (removeBtn) {
-        const peerId = removeBtn.dataset.peerRemove;
-        const res = await fetch(`/api/peers/${encodeURIComponent(peerId)}`, { method: 'DELETE' });
+        const res = await fetch(`/api/peers/${encodeURIComponent(removeBtn.dataset.peerRemove)}`, { method: 'DELETE' });
         if (res.ok) {
           toast('已移除 / 取消配对');
           loadPeers();
@@ -1803,42 +2549,58 @@
     });
 
     // ── Core Button Events ──
-    document.getElementById('copyUrlBtn').addEventListener('click', () => copyText(mobileUrl));
+    document.getElementById('copyUrlBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      copyMobileUrlWithFeedback();
+    });
+    document.getElementById('urlCopyRow').addEventListener('click', () => copyMobileUrlWithFeedback());
 
-    document.getElementById('updateBtn').addEventListener('click', async () => {
-      const btn = document.getElementById('updateBtn');
-      const old = btn.textContent;
-      btn.textContent = '检查中...';
-      btn.disabled = true;
+    async function checkForUpdate(triggerBtn) {
+      const hdrBtn = document.getElementById('updateBtn');
+      const hdrText = document.getElementById('updateBtnText');
+      const setBtn = document.getElementById('settingsUpdateBtn');
+      const oldSetText = setBtn.textContent;
+      triggerBtn.disabled = true;
+      setBtn.textContent = '检查中...';
       try {
         const res = await fetch('/api/update/check');
         const info = await res.json();
         if (!info.ok) {
           toast(info.error || '暂时无法检查更新');
         } else if (!info.hasUpdate) {
+          hdrBtn.classList.remove('btn-warning');
+          hdrBtn.classList.add('btn-outlined');
+          hdrText.textContent = `v${info.currentVersion || currentVersion}`;
           toast(`已是最新版本 (v${info.currentVersion})`);
-        } else if (info.isFrozen && info.downloadUrl) {
-          const ok = confirm(`发现新版本 v${info.latestVersion}（当前 v${info.currentVersion}）。\n\n是否立即下载并自动重启更新？`);
-          if (ok) {
-            toast('正在后台下载新版，完成后自动重启...');
-            const ap = await fetch('/api/update/apply', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ downloadUrl: info.downloadUrl }),
-            });
-            const apRes = await ap.json();
-            if (!apRes.ok) toast(apRes.error || '更新失败');
-          }
         } else {
-          toast(`发现新版本 v${info.latestVersion}，请前往 GitHub Release 下载`);
+          hdrBtn.classList.remove('btn-outlined');
+          hdrBtn.classList.add('btn-warning');
+          hdrText.textContent = `新版本 v${info.latestVersion}`;
+          if (info.isFrozen && info.downloadUrl) {
+            const ok = confirm(`发现新版本 v${info.latestVersion}（当前 v${info.currentVersion}）。\n\n是否立即下载并自动重启更新？`);
+            if (ok) {
+              toast('正在后台下载新版，完成后自动重启...');
+              const ap = await fetch('/api/update/apply', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ downloadUrl: info.downloadUrl }),
+              });
+              const apRes = await ap.json();
+              if (!apRes.ok) toast(apRes.error || '更新失败');
+            }
+          } else {
+            toast(`发现新版本 v${info.latestVersion}，请前往 GitHub Release 下载`);
+          }
         }
       } catch {
         toast('检查更新失败，请检查网络');
       } finally {
-        btn.textContent = old;
-        btn.disabled = false;
+        triggerBtn.disabled = false;
+        setBtn.textContent = oldSetText;
       }
-    });
+    }
+    document.getElementById('updateBtn').addEventListener('click', (e) => checkForUpdate(e.currentTarget));
+    document.getElementById('settingsUpdateBtn').addEventListener('click', (e) => checkForUpdate(e.currentTarget));
 
     document.getElementById('audioToggleBtn').addEventListener('click', async () => {
       const res = await fetch('/api/audio/toggle', {
@@ -1848,21 +2610,10 @@
       });
       const data = await res.json();
       updateAudioUI(data.audio);
-
-      const micSel = document.getElementById('micDeviceSelect');
-      micSel.innerHTML = '';
-      (data.micDevices || []).forEach(d => {
-        const opt = document.createElement('option');
-        opt.value = d.index;
-        const badge = d.isVirtualCable ? ' (虚拟麦 · 推荐)' : (d.isDefault ? ' (系统默认)' : '');
-        opt.textContent = `[${d.index}] ${d.name}${badge}`;
-        if (data.mic && d.index === data.mic.deviceIndex) opt.selected = true;
-        micSel.appendChild(opt);
-      });
-      updateMicUI(data.mic);
     });
 
     document.getElementById('deviceSelect').addEventListener('change', async (e) => {
+      renderAudioDeviceTags();
       const res = await fetch('/api/audio/device', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1884,6 +2635,7 @@
     });
 
     document.getElementById('micDeviceSelect').addEventListener('change', async (e) => {
+      renderMicDeviceTags();
       const res = await fetch('/api/mic/device', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1951,9 +2703,7 @@
       fileInput.value = '';
     });
     folderInput.addEventListener('change', () => {
-      if (folderInput.files && folderInput.files.length) {
-        uploadFolderViaTar(folderInput.files);
-      }
+      if (folderInput.files && folderInput.files.length) uploadFolderViaTar(folderInput.files);
       folderInput.value = '';
     });
     dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
@@ -1989,12 +2739,10 @@
               toast(`已收到${srcLabel}文件：${name}${sizeStr}`);
             }
           } else if (msg.type === 'transfer_complete') {
-            if (msg.direction === 'download' && msg.name) {
-              toast(`下载完成：${msg.name}`);
-            }
-          }
-          else if (msg.type === 'peers_updated') loadPeers();
-          else if (msg.type === 'pair_request' && msg.pair) {
+            if (msg.direction === 'download' && msg.name) toast(`下载完成：${msg.name}`);
+          } else if (msg.type === 'peers_updated') {
+            loadPeers();
+          } else if (msg.type === 'pair_request' && msg.pair) {
             loadPeers();
             openPairModal(msg.pair);
           } else if (msg.type === 'pair_resolved') {

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <title>LAN Toolbox</title>
   <link rel="icon" type="image/png" href="/favicon.png" />
   <link rel="shortcut icon" href="/favicon.ico" />
@@ -21,96 +21,416 @@
   </script>
   <link rel="stylesheet" href="/ui/style.css" />
   <style>
-    body { padding: 12px 12px 104px; }
+    /* ── Mobile Layout & Safe Areas ── */
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+    body {
+      padding:
+        calc(10px + env(safe-area-inset-top, 0px))
+        calc(12px + env(safe-area-inset-right, 0px))
+        calc(108px + env(safe-area-inset-bottom, 0px))
+        calc(12px + env(safe-area-inset-left, 0px));
+    }
     .app {
+      width: 100%;
       max-width: 500px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
       gap: 12px;
+      min-width: 0;
     }
 
-    /* ── Mobile Top Header ── */
+    /* ── Compact Mobile Top Header ── */
     .header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 10px 14px;
+      padding: 6px 6px 6px 12px;
+      min-height: 54px;
+      min-width: 0;
+      border-radius: var(--radius-xl);
     }
     .header-brand {
       display: flex;
       align-items: center;
       gap: 9px;
       min-width: 0;
+      flex: 1 1 auto;
     }
     .header-logo {
-      width: 30px;
-      height: 30px;
+      width: 28px;
+      height: 28px;
       border-radius: 8px;
       object-fit: cover;
       flex-shrink: 0;
     }
     .header h1 {
       margin: 0;
-      font-size: 16px;
+      font-size: 15.5px;
       font-weight: 600;
-      letter-spacing: -0.01em;
+      letter-spacing: -0.015em;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
     }
     .header-right {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       flex-shrink: 0;
+      min-width: 0;
     }
     .speed-mini {
-      font-size: 11px;
-      padding: 4px 8px;
+      display: none;
+      align-items: center;
       gap: 5px;
+      font-size: 11px;
+      line-height: 1;
+      padding: 5px 8px;
+      min-height: 26px;
+      border-radius: var(--radius-pill);
+      max-width: 138px;
+      overflow: hidden;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .speed-mini.is-visible {
+      display: inline-flex;
+    }
+    .ws-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      min-height: 28px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--md-on-surface-variant);
+      background: var(--md-surface-container);
+      border: 1px solid var(--md-outline-variant);
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .header-right.has-speed .ws-pill {
+      padding: 0;
+      width: 26px;
+      height: 26px;
+      min-height: 26px;
+      justify-content: center;
+      background: transparent;
+      border-color: transparent;
+    }
+    .header-right.has-speed .ws-label {
+      display: none;
+    }
+    .theme-btn {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0;
+      flex-shrink: 0;
+      border: none;
+      background: transparent;
+      color: var(--md-on-surface-variant);
+    }
+    .theme-btn::before {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border-radius: 50%;
+      border: 1px solid var(--md-outline-variant);
+      background: var(--md-surface-container-low);
+      transition: background-color 0.16s ease, border-color 0.16s ease;
+    }
+    .theme-btn:hover {
+      background: transparent;
+    }
+    .theme-btn:hover::before {
+      background: var(--md-surface-container-high);
+    }
+    .theme-btn:active::before {
+      background: var(--md-surface-container-highest);
+    }
+    .theme-btn svg {
+      position: relative;
+      z-index: 1;
     }
 
-    /* ── Panels ── */
-    .card { padding: 16px; }
-    .panel { display: none; }
-    .panel.active { display: block; animation: fadeIn 0.2s ease; }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(5px); }
+    /* ── Panels & Card Chrome ── */
+    .card {
+      padding: 16px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .panel {
+      display: none;
+    }
+    .panel.active {
+      display: block;
+      animation: mFadeIn 0.2s cubic-bezier(0.2, 0, 0, 1);
+    }
+    @keyframes mFadeIn {
+      from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
     }
     .card-title {
-      font-size: 15.5px;
+      font-size: 16px;
       font-weight: 600;
       margin-bottom: 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      min-width: 0;
     }
     .card-title-left {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
+      min-width: 0;
     }
-    .card-title-left .icon { color: var(--md-primary); }
+    .card-title-left span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-title-left .icon {
+      color: var(--md-primary);
+    }
+    .header-action-btn {
+      min-height: 44px;
+      min-width: 54px;
+      padding: 0 14px;
+      font-size: 12.5px;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      border-color: transparent;
+      color: var(--md-primary);
+      flex-shrink: 0;
+    }
+    .header-action-btn:hover {
+      background: var(--md-state-hover);
+    }
 
-    .list { max-height: 46vh; margin-top: 12px; }
-    .tip {
-      margin-top: 10px;
+    /* ── Clipboard Composer ── */
+    .clip-composer {
+      background: var(--md-surface-container-low);
+      border: 1px solid var(--md-outline-variant);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+    }
+    .clip-composer:focus-within {
+      background: var(--md-surface);
+      border-color: var(--md-primary);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-primary) 18%, transparent);
+    }
+    .clip-composer textarea#clipInput {
+      display: block;
+      width: 100%;
+      min-height: 92px;
+      max-height: 180px;
+      padding: 13px 14px 8px;
+      margin: 0;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      resize: none;
+      overflow-y: auto;
+      font-size: 16px;
+      line-height: 1.5;
+      color: var(--md-on-surface);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .clip-composer textarea#clipInput:hover,
+    .clip-composer textarea#clipInput:focus {
+      border: none;
+      box-shadow: none;
+      background: transparent;
+      outline: none;
+    }
+    .clip-composer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px 8px 12px;
+      border-top: 1px solid color-mix(in srgb, var(--md-outline-variant) 65%, transparent);
+      background: color-mix(in srgb, var(--md-surface-container) 55%, transparent);
+      min-width: 0;
+    }
+    .clip-composer-meta {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .clip-char-hint {
+      font-size: 11.5px;
+      color: var(--md-on-surface-variant);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .clip-clear-btn {
+      display: none;
+      min-height: 44px;
+      padding: 0 10px;
       font-size: 12px;
+      color: var(--md-on-surface-variant);
+      border-radius: var(--radius-pill);
+      flex-shrink: 0;
+    }
+    .clip-clear-btn.show {
+      display: inline-flex;
+    }
+    .clip-send-btn {
+      min-height: 44px;
+      padding: 0 16px;
+      font-size: 13.5px;
+      font-weight: 500;
+      border-radius: var(--radius-pill);
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .m-note {
+      margin: 10px 2px 0;
+      font-size: 11.5px;
       line-height: 1.5;
       color: var(--md-on-surface-variant);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    /* ── Latest Clipboard Banner & Lists ── */
+    .clip-banner {
+      min-width: 0;
+      max-width: 100%;
+    }
+    .clip-banner-head {
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .clip-banner-text {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .clip-banner-actions .btn {
+      min-height: 44px;
+      padding: 0 16px;
+      font-size: 13px;
+    }
+
+    .list {
+      max-height: 48vh;
+      margin-top: 12px;
+      min-width: 0;
+    }
+    .list.is-hidden {
+      display: none;
+    }
+    .item {
+      min-width: 0;
+      max-width: 100%;
+      gap: 10px;
+      padding: 10px 12px;
+    }
+    .item-main {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .item-title {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .item-sub {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .clip-text {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .item > .btn,
+    .item-actions .btn {
+      min-height: 44px;
+      min-width: 56px;
+      padding: 0 14px;
+      font-size: 12.5px;
+      flex-shrink: 0;
+    }
+
+    /* ── File Upload Stage & Unified Empty State ── */
+    .upload-stage {
+      min-width: 0;
+      max-width: 100%;
+    }
+    .upload-empty-hero {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .upload-empty-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--md-primary-container);
+      color: var(--md-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 2px;
+    }
+    .upload-empty-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--md-on-surface);
+    }
+    .upload-empty-desc {
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--md-on-surface-variant);
+      max-width: 260px;
+    }
+    .upload-stage.is-empty {
+      border: 1.5px dashed var(--md-outline);
+      border-radius: var(--radius-xl);
+      background: var(--md-surface-container-low);
+      padding: 24px 14px 18px;
+    }
+    .upload-stage.is-empty .upload-empty-hero {
+      display: flex;
     }
 
     .upload-actions {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
     }
     .upload-tile {
-      border: 1.5px dashed var(--md-outline);
+      border: 1px solid var(--md-outline-variant);
       border-radius: var(--radius-lg);
-      padding: 16px 12px;
+      padding: 12px 10px;
+      min-height: 82px;
+      min-width: 0;
       text-align: center;
       background: var(--md-surface-container-low);
       color: var(--md-on-surface);
@@ -119,22 +439,25 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
-      transition: border-color 0.16s ease, background-color 0.16s ease;
+      justify-content: center;
+      gap: 5px;
+      transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.1s ease;
     }
     .upload-tile:active {
+      transform: scale(0.98);
       border-color: var(--md-primary);
       background: var(--md-primary-container);
     }
     .upload-tile-icon {
-      width: 38px;
-      height: 38px;
+      width: 34px;
+      height: 34px;
       border-radius: 50%;
       background: var(--md-primary-container);
       color: var(--md-primary);
       display: flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
     }
     .upload-tile.folder .upload-tile-icon {
       background: var(--md-warning-container);
@@ -143,41 +466,531 @@
     .upload-tile strong {
       font-size: 13.5px;
       font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
     }
-    .upload-tile span {
+    .upload-tile span.upload-tile-sub {
       font-size: 11px;
       color: var(--md-on-surface-variant);
+      line-height: 1.25;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
     }
 
-    .comp-row {
+    /* Empty-state pill buttons (reusing same button elements) */
+    .upload-stage.is-empty .upload-tile {
+      flex-direction: row;
+      min-height: 46px;
+      padding: 0 12px;
+      gap: 7px;
+      border-radius: var(--radius-pill);
+      border-color: transparent;
+      background: var(--md-primary);
+      color: var(--md-on-primary);
+    }
+    .upload-stage.is-empty .upload-tile.folder {
+      background: var(--md-primary-container);
+      color: var(--md-on-primary-container);
+    }
+    .upload-stage.is-empty .upload-tile:active {
+      filter: brightness(0.94);
+    }
+    .upload-stage.is-empty .upload-tile-icon {
+      width: auto;
+      height: auto;
+      background: transparent;
+      color: inherit;
+    }
+    .upload-stage.is-empty .upload-tile .upload-tile-sub {
+      display: none;
+    }
+
+    /* ── Progressive Disclosure (Transfer Options & Audio Tip) ── */
+    .m-disclosure {
+      margin-top: 10px;
+      border-radius: var(--radius-md);
+      background: var(--md-surface-container-low);
+      border: 1px solid var(--md-outline-variant);
+      overflow: hidden;
+      min-width: 0;
+    }
+    .m-disclosure summary {
+      list-style: none;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-top: 10px;
-      padding: 7px 10px;
-      border-radius: var(--radius-md);
-      background: var(--md-surface-container);
+      min-height: 44px;
+      padding: 6px 12px;
+      cursor: pointer;
+      font-size: 12.5px;
+      color: var(--md-on-surface-variant);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .m-disclosure summary::-webkit-details-marker {
+      display: none;
+    }
+    .m-disclosure summary:active {
+      background: var(--md-state-neutral-hover);
+    }
+    .m-disclosure-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 500;
+      color: var(--md-on-surface);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .m-disclosure-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      font-size: 11.5px;
+      color: var(--md-on-surface-variant);
+      font-variant-numeric: tabular-nums;
+    }
+    .m-disclosure-summary-val {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .m-chevron {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+    }
+    .m-disclosure[open] .m-chevron {
+      transform: rotate(180deg);
+    }
+    .m-disclosure-body {
+      padding: 10px 12px 12px;
+      border-top: 1px solid var(--md-outline-variant);
+      background: var(--md-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--md-on-surface-variant);
+    }
+    .m-opt-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .m-opt-label {
+      color: var(--md-on-surface);
+      font-weight: 500;
+      font-size: 12.5px;
+    }
+    .m-disclosure .segmented .seg-btn {
+      min-height: 44px;
+      padding: 0 13px;
+      font-size: 12.5px;
+    }
+    .m-opt-meta {
+      font-size: 11.5px;
+      color: var(--md-on-surface-variant);
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+
+    /* ── Transfer Cards Mobile Touch Sizing ── */
+    .transfer-card {
+      min-width: 0;
+      max-width: 100%;
+    }
+    .transfer-head {
+      min-width: 0;
+    }
+    .transfer-head .btn {
+      min-height: 44px;
+      padding: 0 12px;
+      flex-shrink: 0;
+    }
+    .transfer-meta {
+      flex-wrap: wrap;
+      overflow-wrap: anywhere;
+    }
+
+    /* ── Audio Panel (M3 Switch + Segmented VU Meter) ── */
+    .audio-state-pill {
+      gap: 6px;
+      padding: 5px 10px;
+      min-height: 28px;
+      font-size: 12px;
+      border-radius: var(--radius-pill);
+      flex-shrink: 0;
+    }
+    .audio-state-pill.is-connecting {
+      background: var(--md-warning-container);
+      border-color: color-mix(in srgb, var(--md-warning) 30%, transparent);
+      color: var(--md-on-warning-container);
+    }
+    .audio-state-pill.is-playing {
+      background: var(--md-success-container);
+      border-color: color-mix(in srgb, var(--md-success) 32%, transparent);
+      color: var(--md-on-success-container);
+    }
+    .audio-state-pill.is-error {
+      background: var(--md-error-container);
+      border-color: color-mix(in srgb, var(--md-error) 32%, transparent);
+      color: var(--md-on-error-container);
+    }
+
+    .audio-hero-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 14px 14px 16px;
+      border-radius: var(--radius-lg);
+      background: var(--md-surface-container-low);
+      border: 1px solid var(--md-outline-variant);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .audio-hero-card.is-playing {
+      background: color-mix(in srgb, var(--md-primary-container) 36%, var(--md-surface-container-low));
+      border-color: color-mix(in srgb, var(--md-primary) 35%, var(--md-outline-variant));
+    }
+    .audio-hero-card.is-connecting {
+      border-color: color-mix(in srgb, var(--md-warning) 40%, var(--md-outline-variant));
+    }
+    .audio-hero-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .audio-hero-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .audio-hero-head strong {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--md-on-surface);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .audio-hero-sub {
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--md-on-surface-variant);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    @keyframes mPulseDot {
+      0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--md-success) 45%, transparent); }
+      50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--md-success) 0%, transparent); }
+    }
+    .dot.is-pulse {
+      animation: mPulseDot 1.6s ease-in-out infinite;
+    }
+
+    /* M3 Switch */
+    .m-switch {
+      appearance: none;
+      border: none;
+      background: transparent;
+      padding: 0;
+      min-width: 58px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      border-radius: var(--radius-pill);
+    }
+    .m-switch:focus-visible {
+      outline: 2px solid var(--md-primary);
+      outline-offset: 2px;
+    }
+    .m-switch-track {
+      position: relative;
+      width: 54px;
+      height: 32px;
+      border-radius: var(--radius-pill);
+      background: var(--md-surface-container-highest);
+      border: 2px solid var(--md-outline);
+      transition: background-color 0.2s cubic-bezier(0.2, 0, 0, 1), border-color 0.2s ease;
+    }
+    .m-switch-thumb {
+      position: absolute;
+      top: 50%;
+      left: 3px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--md-on-surface-variant);
+      color: var(--md-surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: translate(0, -50%) scale(0.82);
+      transition:
+        transform 0.2s cubic-bezier(0.2, 0, 0, 1),
+        background-color 0.2s ease,
+        color 0.2s ease;
+    }
+    .m-switch-thumb svg {
+      width: 13px;
+      height: 13px;
+    }
+    .m-switch[aria-checked="true"] .m-switch-track {
+      background: var(--md-primary);
+      border-color: var(--md-primary);
+    }
+    .m-switch[aria-checked="true"] .m-switch-thumb {
+      background: var(--md-on-primary);
+      color: var(--md-primary);
+      transform: translate(22px, -50%) scale(1);
+    }
+    .m-switch:active .m-switch-thumb {
+      transform: translate(0, -50%) scale(0.95);
+    }
+    .m-switch[aria-checked="true"]:active .m-switch-thumb {
+      transform: translate(22px, -50%) scale(0.95);
+    }
+
+    /* Audio Segmented VU Meter */
+    .audio-meter-card {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: var(--radius-lg);
+      background: var(--md-surface-container-low);
+      border: 1px solid var(--md-outline-variant);
+    }
+    .audio-meter-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
       font-size: 12px;
       color: var(--md-on-surface-variant);
+      margin-bottom: 9px;
+      font-variant-numeric: tabular-nums;
+    }
+    .audio-level-label {
+      font-weight: 500;
+      color: var(--md-on-surface-variant);
+    }
+    .audio-level-label.is-active {
+      color: var(--md-success);
+    }
+    .audio-level-label.is-high {
+      color: var(--md-warning);
+    }
+    .m-vu-track {
+      position: relative;
+      width: 100%;
+      height: 10px;
+      border-radius: var(--radius-pill);
+      background: var(--md-surface-container-highest);
+      overflow: hidden;
+    }
+    .m-vu-fill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 0%;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(90deg, var(--md-success) 0%, var(--md-primary) 72%, var(--md-warning) 100%);
+      transition: width 0.06s linear;
+    }
+    .m-vu-segments {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image: repeating-linear-gradient(
+        90deg,
+        transparent 0,
+        transparent 10px,
+        var(--md-surface-container-low) 10px,
+        var(--md-surface-container-low) 12px
+      );
+      opacity: 0.72;
+    }
+    .m-vu-peak {
+      position: absolute;
+      top: 1px;
+      bottom: 1px;
+      left: 0%;
+      width: 3px;
+      border-radius: 2px;
+      background: var(--md-on-surface);
+      opacity: 0;
+      transform: translateX(-100%);
+      transition: opacity 0.2s ease;
+      pointer-events: none;
+    }
+    .m-vu-peak.show {
+      opacity: 0.85;
+    }
+
+    /* Volume Card */
+    .audio-vol-card {
+      margin-top: 12px;
+      padding: 8px 14px 10px;
+      border-radius: var(--radius-lg);
+      background: var(--md-surface-container-low);
+      border: 1px solid var(--md-outline-variant);
+    }
+    .vol-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--md-on-surface-variant);
+      font-variant-numeric: tabular-nums;
+    }
+    .vol-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .vol-mute-btn {
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      min-height: 44px;
+      margin-left: -10px;
+      color: var(--md-on-surface-variant);
+    }
+    .vol-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .vol-val-chip {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--md-on-surface);
+      min-width: 44px;
+      text-align: right;
+    }
+    .vol-reset-btn {
+      display: none;
+      min-height: 36px;
+      padding: 0 9px;
+      font-size: 11px;
+      color: var(--md-primary);
+    }
+    .vol-reset-btn.show {
+      display: inline-flex;
+    }
+    .vol-slider-wrap {
+      display: flex;
+      align-items: center;
+      height: 44px;
+      margin-top: -4px;
+    }
+    input[type="range"].m-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 44px;
+      background: transparent;
+      cursor: pointer;
+      margin: 0;
+      --vol-pct: 66.6%;
+    }
+    input[type="range"].m-range:focus-visible {
+      outline: none;
+    }
+    input[type="range"].m-range::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(
+        90deg,
+        var(--md-primary) 0%,
+        var(--md-primary) var(--vol-pct),
+        var(--md-surface-container-highest) var(--vol-pct),
+        var(--md-surface-container-highest) 100%
+      );
+    }
+    input[type="range"].m-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      margin-top: -8px;
+      border-radius: 50%;
+      background: var(--md-primary);
+      border: 3px solid var(--md-surface);
+      box-shadow: var(--md-elev-1);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].m-range:active::-webkit-slider-thumb {
+      transform: scale(1.12);
+    }
+    input[type="range"].m-range::-moz-range-track {
+      height: 6px;
+      border-radius: var(--radius-pill);
+      background: var(--md-surface-container-highest);
+    }
+    input[type="range"].m-range::-moz-range-progress {
+      height: 6px;
+      border-radius: var(--radius-pill);
+      background: var(--md-primary);
+    }
+    input[type="range"].m-range::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--md-primary);
+      border: 3px solid var(--md-surface);
+      box-shadow: var(--md-elev-1);
+    }
+
+    .m-tip-disclosure {
+      margin-top: 12px;
+      border-color: transparent;
+      background: var(--md-surface-container);
+    }
+    .m-tip-chip {
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+      background: var(--md-surface-container-highest);
+      color: var(--md-on-surface-variant);
+      font-size: 10.5px;
+      font-weight: 500;
+      white-space: nowrap;
     }
 
     /* ── Floating M3 Bottom Navigation Bar ── */
     .m3-nav {
       position: fixed;
-      bottom: 14px;
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
       left: 50%;
       transform: translateX(-50%);
       z-index: 40;
-      width: calc(100% - 24px);
-      max-width: 440px;
+      width: min(calc(100% - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)), 440px);
       background: var(--md-surface-container-high);
+      background: color-mix(in srgb, var(--md-surface-container-high) 94%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border: 1px solid var(--md-outline-variant);
       border-radius: var(--radius-2xl);
       box-shadow: var(--md-elev-2);
-      padding: 6px 8px;
+      padding: 5px 8px;
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 4px;
     }
     .nav-item {
@@ -187,16 +1000,19 @@
       font: inherit;
       font-size: 12px;
       font-weight: 500;
-      padding: 6px 4px;
+      min-height: 56px;
+      padding: 5px 4px;
       border-radius: var(--radius-lg);
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 4px;
+      justify-content: center;
+      gap: 3px;
       transition: color 0.16s ease;
     }
     .nav-pill {
+      position: relative;
       width: 60px;
       height: 30px;
       border-radius: var(--radius-pill);
@@ -214,28 +1030,34 @@
       background: var(--md-secondary-container);
       color: var(--md-on-secondary-container);
     }
+    .nav-item.is-live .nav-pill::after {
+      content: "";
+      position: absolute;
+      top: 4px;
+      right: 12px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--md-success);
+      box-shadow: 0 0 0 2px var(--md-surface-container-high);
+    }
 
-    /* ── Audio Controls ── */
-    .audio-btn {
-      width: 100%;
-      height: 52px;
-      font-size: 15.5px;
-      margin-top: 6px;
-    }
-    .vol-row {
-      display: flex;
-      justify-content: space-between;
-      font-size: 12.5px;
-      color: var(--md-on-surface-variant);
-      margin: 18px 0 6px;
-      font-variant-numeric: tabular-nums;
-    }
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--md-primary);
+    /* ── Lightbox & Toast Safe Areas ── */
+    .modal-actions .btn {
+      min-height: 44px;
+      padding: 0 18px;
     }
     .toast {
-      bottom: 92px;
+      bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* ── Narrow Screen Safeguards (<= 380px) ── */
+    @media (max-width: 380px) {
+      .card { padding: 14px; }
+      .header h1 { font-size: 14.5px; }
+      .speed-mini { font-size: 10.5px; padding: 4px 7px; max-width: 118px; }
+      .clip-send-btn { padding: 0 13px; font-size: 12.5px; }
+      .upload-tile strong { font-size: 13px; }
     }
   </style>
 </head>
@@ -243,119 +1065,211 @@
   <div class="app">
     <header class="surface-card header">
       <div class="header-brand">
-        <img class="header-logo" src="/favicon.png" alt="LAN Toolbox" width="30" height="30" />
+        <img class="header-logo" src="/favicon.png" alt="LAN Toolbox" width="28" height="28" />
         <h1>LAN Toolbox</h1>
       </div>
-      <div class="header-right">
-        <div class="pill speed-pill speed-mini" id="mobileSpeedPill" style="display:none;">
-          <span class="speed-up" id="mUpSpeed">↑0</span>
-          <span class="speed-down" id="mDownSpeed">↓0</span>
+      <div class="header-right" id="headerRight">
+        <div class="pill speed-pill speed-mini" id="mobileSpeedPill" aria-live="polite">
+          <span class="speed-up" id="mUpSpeed"></span>
+          <span class="speed-down" id="mDownSpeed"></span>
         </div>
-        <div class="pill" style="padding:5px 9px;font-size:11.5px;">
+        <div class="ws-pill" id="wsStatusPill" title="WebSocket 已连接" aria-label="连接状态：已连接">
           <span class="dot ok" id="wsDot"></span>
-          <span id="wsText">已连接</span>
+          <span class="ws-label" id="wsText">已连接</span>
         </div>
-        <button class="btn btn-icon outlined" id="themeToggleBtn" style="width:32px;height:32px;" title="切换主题" aria-label="切换主题"></button>
+        <button type="button" class="btn btn-icon theme-btn" id="themeToggleBtn" title="切换主题" aria-label="切换深浅主题"></button>
       </div>
     </header>
 
     <!-- Clipboard Panel -->
-    <section class="surface-card card panel active" id="panel-clip">
+    <section class="surface-card card panel active" id="panel-clip" role="tabpanel" aria-labelledby="tab-clip">
       <div class="card-title">
         <span class="card-title-left">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
           <span>共享剪贴板</span>
         </span>
-        <button class="btn btn-sm" id="refreshClipBtn">刷新</button>
+        <button type="button" class="btn header-action-btn" id="refreshClipBtn">刷新</button>
       </div>
 
       <div id="latestPcBanner"></div>
 
-      <textarea id="clipInput" rows="3" placeholder="输入或粘贴文字，发送到电脑后会自动写入系统剪贴板..."></textarea>
-      <button class="btn btn-primary" id="sendClipBtn" style="width:100%;margin-top:10px;">发送到电脑剪贴板</button>
-      <div class="tip">
-        浏览器受隐私限制无法后台静默写入剪贴板；点击上方高亮卡片即可复制文字或保存截图，或安装 <strong>LanToolbox.apk</strong> 解锁自动写入与通知栏操作。
+      <div class="clip-composer">
+        <textarea id="clipInput" rows="3" placeholder="输入或粘贴文字，发送到电脑后自动写入剪贴板..." aria-label="剪贴板输入内容"></textarea>
+        <div class="clip-composer-bar">
+          <div class="clip-composer-meta">
+            <span class="clip-char-hint" id="clipCharHint">0 字</span>
+            <button type="button" class="btn btn-text clip-clear-btn" id="clearClipInputBtn" aria-label="清空输入">清空</button>
+          </div>
+          <button type="button" class="btn btn-primary clip-send-btn" id="sendClipBtn">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            <span>发送到电脑剪贴板</span>
+          </button>
+        </div>
       </div>
+
+      <p class="m-note">
+        受浏览器限制无法后台静默写入；轻点上方高亮卡片复制或保存，安装 <strong>LanToolbox.apk</strong> 可自动同步。
+      </p>
+
       <div class="list" id="clipList"><div class="empty">暂无剪贴板记录</div></div>
     </section>
 
     <!-- File & Folder Panel -->
-    <section class="surface-card card panel" id="panel-file">
+    <section class="surface-card card panel" id="panel-file" role="tabpanel" aria-labelledby="tab-file">
       <div class="card-title">
         <span class="card-title-left">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
           <span>文件互传</span>
         </span>
-        <button class="btn btn-sm" id="refreshFileBtn">刷新</button>
+        <button type="button" class="btn header-action-btn" id="refreshFileBtn">刷新</button>
       </div>
 
       <input type="file" id="fileInput" multiple hidden />
       <input type="file" id="folderInput" webkitdirectory multiple hidden />
 
-      <div class="upload-actions">
-        <button type="button" class="upload-tile" id="uploadFileBtn">
-          <span class="upload-tile-icon">
+      <div class="upload-stage is-empty" id="uploadStage">
+        <div class="upload-empty-hero">
+          <span class="upload-empty-icon">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
           </span>
-          <strong>上传文件</strong>
-          <span>支持多选 · 不限大小</span>
-        </button>
-        <button type="button" class="upload-tile folder" id="uploadFolderBtn">
-          <span class="upload-tile-icon">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><polyline points="9 14 12 11 15 14"/></svg>
-          </span>
-          <strong>上传文件夹</strong>
-          <span>流式 TAR 打包上传</span>
-        </button>
-      </div>
-
-      <div class="comp-row">
-        <span id="mobileLimitText">不限大小 · 电脑剩余空间未知</span>
-        <div class="segmented" id="compressionGroup" role="group" aria-label="压缩模式">
-          <button type="button" class="seg-btn active" data-comp="auto">自动</button>
-          <button type="button" class="seg-btn" data-comp="off">关</button>
-          <button type="button" class="seg-btn" data-comp="on">开</button>
+          <div class="upload-empty-title">暂无共享文件</div>
+          <div class="upload-empty-desc">选择手机文件或文件夹，不限大小直传电脑</div>
+        </div>
+        <div class="upload-actions">
+          <button type="button" class="upload-tile" id="uploadFileBtn">
+            <span class="upload-tile-icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </span>
+            <strong>上传文件</strong>
+            <span class="upload-tile-sub">支持多选 · 不限大小</span>
+          </button>
+          <button type="button" class="upload-tile folder" id="uploadFolderBtn">
+            <span class="upload-tile-icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><polyline points="9 14 12 11 15 14"/></svg>
+            </span>
+            <strong>上传文件夹</strong>
+            <span class="upload-tile-sub">流式 TAR 打包</span>
+          </button>
         </div>
       </div>
 
+      <details class="m-disclosure" id="fileOptionsDisclosure">
+        <summary>
+          <span class="m-disclosure-left">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            <span>传输选项</span>
+          </span>
+          <span class="m-disclosure-right">
+            <span class="m-disclosure-summary-val" id="compSummaryText">自动压缩</span>
+            <svg class="m-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </span>
+        </summary>
+        <div class="m-disclosure-body">
+          <div class="m-opt-row">
+            <span class="m-opt-label">文件夹压缩 (zstd)</span>
+            <div class="segmented" id="compressionGroup" role="group" aria-label="文件夹压缩模式">
+              <button type="button" class="seg-btn active" data-comp="auto" aria-pressed="true">自动</button>
+              <button type="button" class="seg-btn" data-comp="off" aria-pressed="false">关</button>
+              <button type="button" class="seg-btn" data-comp="on" aria-pressed="false">开</button>
+            </div>
+          </div>
+          <div class="m-opt-meta" id="mobileLimitText">不限大小 · 电脑剩余空间未知</div>
+        </div>
+      </details>
+
       <div class="transfer-list" id="localTransfers"></div>
       <div class="transfer-list" id="remoteTransfers"></div>
-      <div class="list" id="fileList"><div class="empty">暂无共享文件</div></div>
+      <div class="list is-hidden" id="fileList"></div>
     </section>
 
     <!-- Audio Panel -->
-    <section class="surface-card card panel" id="panel-audio">
+    <section class="surface-card card panel" id="panel-audio" role="tabpanel" aria-labelledby="tab-audio">
       <div class="card-title">
         <span class="card-title-left">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
           <span>电脑音频收听</span>
         </span>
-        <span class="pill" id="audioStatePill">未播放</span>
+        <span class="pill audio-state-pill" id="audioStatePill">
+          <span class="dot" id="audioStateDot"></span>
+          <span id="audioStateText">未播放</span>
+        </span>
       </div>
-      <button class="btn btn-primary audio-btn" id="audioToggleBtn">开始收听</button>
-      <div class="vol-row"><span>本地音量</span><strong id="volVal">100%</strong></div>
-      <input type="range" id="volRange" min="0" max="150" value="100" />
-      <div class="tip" style="margin-top:16px;">
-        提示：手机浏览器切后台可能会暂停音频；需要锁屏/后台稳定收听 + 电脑复制自动同步通知，请安装新版 <strong>LanToolbox.apk</strong>。
+
+      <div class="audio-hero-card" id="audioHeroCard">
+        <div class="audio-hero-info">
+          <div class="audio-hero-head">
+            <strong id="audioHeroTitle">未开启收听</strong>
+          </div>
+          <span class="audio-hero-sub" id="audioHeroSub">轻触右侧开关，实时接收电脑声音</span>
+        </div>
+        <button type="button" role="switch" aria-checked="false" aria-label="开启或停止电脑音频收听" class="m-switch" id="audioToggleBtn">
+          <span class="m-switch-track">
+            <span class="m-switch-thumb" id="audioSwitchThumb"></span>
+          </span>
+        </button>
       </div>
+
+      <div class="audio-meter-card">
+        <div class="audio-meter-head">
+          <span>输出电平</span>
+          <span class="audio-level-label" id="audioLevelLabel">当前无声音输入</span>
+        </div>
+        <div class="m-vu-track meter-track" role="meter" aria-label="音频输出电平" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="audioMeterBar">
+          <div class="m-vu-fill meter-fill" id="audioMeterFill"></div>
+          <div class="m-vu-segments" aria-hidden="true"></div>
+          <div class="m-vu-peak" id="audioMeterPeak" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <div class="audio-vol-card">
+        <div class="vol-row">
+          <span class="vol-left">
+            <button type="button" class="btn btn-icon vol-mute-btn" id="audioMuteBtn" title="静音切换" aria-label="静音切换"></button>
+            <span>本地音量</span>
+          </span>
+          <span class="vol-right">
+            <button type="button" class="btn btn-text vol-reset-btn" id="volResetBtn">恢复 100%</button>
+            <strong class="vol-val-chip" id="volVal">100%</strong>
+          </span>
+        </div>
+        <div class="vol-slider-wrap">
+          <input type="range" class="m-range" id="volRange" min="0" max="150" value="100" aria-label="本地音量调节" />
+        </div>
+      </div>
+
+      <details class="m-disclosure m-tip-disclosure">
+        <summary>
+          <span class="m-disclosure-left">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <span>后台播放说明</span>
+          </span>
+          <span class="m-disclosure-right">
+            <span class="m-tip-chip">网页限制</span>
+            <svg class="m-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </span>
+        </summary>
+        <div class="m-disclosure-body">
+          手机浏览器切到后台或锁屏时可能会暂停音频；如需后台稳定收听及电脑剪贴板自动同步通知，请安装新版 <strong>LanToolbox.apk</strong>。
+        </div>
+      </details>
     </section>
   </div>
 
-  <!-- Floating M3 Navigation Bar -->
-  <nav class="m3-nav" aria-label="主导航">
-    <button type="button" class="nav-item active" data-tab="clip">
+  <!-- Floating M3 Bottom Navigation Bar -->
+  <nav class="m3-nav" role="tablist" aria-label="主导航">
+    <button type="button" role="tab" id="tab-clip" aria-controls="panel-clip" aria-selected="true" class="nav-item active" data-tab="clip">
       <span class="nav-pill">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
       </span>
       <span>剪贴板</span>
     </button>
-    <button type="button" class="nav-item" data-tab="file">
+    <button type="button" role="tab" id="tab-file" aria-controls="panel-file" aria-selected="false" class="nav-item" data-tab="file">
       <span class="nav-pill">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
       </span>
       <span>文件</span>
     </button>
-    <button type="button" class="nav-item" data-tab="audio">
+    <button type="button" role="tab" id="tab-audio" aria-controls="panel-audio" aria-selected="false" class="nav-item" data-tab="audio">
       <span class="nav-pill">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
       </span>
@@ -374,7 +1288,7 @@
     </div>
   </div>
 
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
     // ── Theme Toggle ──
@@ -417,6 +1331,13 @@
     function fmtSpeed(bps) {
       return fmtSize(Math.max(0, Math.round(bps || 0))) + '/s';
     }
+    function fmtSpeedShort(bps) {
+      const v = Math.max(0, bps || 0);
+      if (v < 1024) return `${Math.round(v)}B`;
+      if (v < 1048576) return `${(v / 1024).toFixed(v < 10240 ? 1 : 0)}K`;
+      if (v < 1073741824) return `${(v / 1048576).toFixed(1)}M`;
+      return `${(v / 1073741824).toFixed(2)}G`;
+    }
     function fmtEta(remain, bps) {
       if (!bps || bps < 1024 || remain <= 0) return '--';
       const sec = Math.ceil(remain / bps);
@@ -433,17 +1354,39 @@
     let clipboardCache = [];
     let lastPcClipId = '';
     let compressionMode = 'auto';
+    let lastDiskFreeText = '';
+    let cachedFilesCount = 0;
+    let remoteActiveCount = 0;
     const localUploads = new Map();
 
-    // Compression mode switcher
+    // Compression mode switcher & progressive disclosure summary
+    function updateOptionsSummary() {
+      const modeMap = { auto: '自动压缩', off: '不压缩', on: '强制压缩' };
+      const modeLabel = modeMap[compressionMode] || '自动压缩';
+      const summaryEl = document.getElementById('compSummaryText');
+      if (summaryEl) {
+        summaryEl.textContent = lastDiskFreeText ? `${lastDiskFreeText} · ${modeLabel}` : modeLabel;
+      }
+    }
     document.getElementById('compressionGroup').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-comp]');
       if (!btn) return;
       compressionMode = btn.dataset.comp;
       document.querySelectorAll('#compressionGroup .seg-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.comp === compressionMode);
+        const active = b.dataset.comp === compressionMode;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
+      updateOptionsSummary();
     });
+
+    function syncFileStageVisibility() {
+      const stage = document.getElementById('uploadStage');
+      const listEl = document.getElementById('fileList');
+      const hasContent = cachedFilesCount > 0 || localUploads.size > 0 || remoteActiveCount > 0;
+      if (stage) stage.classList.toggle('is-empty', !hasContent);
+      if (listEl) listEl.classList.toggle('is-hidden', cachedFilesCount === 0);
+    }
 
     // Lightbox
     const lightboxModal = document.getElementById('lightboxModal');
@@ -457,6 +1400,11 @@
     document.getElementById('lightboxCloseBtn').addEventListener('click', () => lightboxModal.classList.remove('open'));
     lightboxModal.addEventListener('click', (e) => {
       if (e.target === lightboxModal) lightboxModal.classList.remove('open');
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && lightboxModal.classList.contains('open')) {
+        lightboxModal.classList.remove('open');
+      }
     });
 
     async function copyText(t) {
@@ -479,19 +1427,28 @@
     // Navigation Tabs
     document.querySelectorAll('.nav-item').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(b => {
+          b.classList.remove('active');
+          b.setAttribute('aria-selected', 'false');
+        });
         document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
         btn.classList.add('active');
-        document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
+        const target = document.getElementById('panel-' + btn.dataset.tab);
+        if (target) target.classList.add('active');
+        window.scrollTo({ top: 0, behavior: 'auto' });
       });
     });
 
     async function loadDiskHint() {
       try {
         const res = await fetch('/api/info');
+        if (!res.ok) return;
         const info = await res.json();
         if (typeof info.diskFreeBytes === 'number' && info.diskFreeBytes > 0) {
-          document.getElementById('mobileLimitText').textContent = `电脑剩余 ${fmtSize(info.diskFreeBytes)}`;
+          lastDiskFreeText = `剩余 ${fmtSize(info.diskFreeBytes)}`;
+          document.getElementById('mobileLimitText').textContent = `单文件不限大小 · 电脑剩余 ${fmtSize(info.diskFreeBytes)}`;
+          updateOptionsSummary();
         }
       } catch {}
     }
@@ -592,6 +1549,28 @@
     }
 
     // ── Clipboard (Text + PNG Image) ──
+    const clipInputEl = document.getElementById('clipInput');
+    const clipCharHintEl = document.getElementById('clipCharHint');
+    const clearClipInputBtn = document.getElementById('clearClipInputBtn');
+
+    function syncClipComposer() {
+      const len = clipInputEl.value.length;
+      clipCharHintEl.textContent = len > 0 ? `${len} 字` : '0 字';
+      clearClipInputBtn.classList.toggle('show', len > 0);
+    }
+    clipInputEl.addEventListener('input', syncClipComposer);
+    clearClipInputBtn.addEventListener('click', () => {
+      clipInputEl.value = '';
+      syncClipComposer();
+      clipInputEl.focus();
+    });
+    clipInputEl.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('sendClipBtn').click();
+      }
+    });
+
     function renderLatestBanner(flashNew) {
       const box = document.getElementById('latestPcBanner');
       const latestPc = clipboardCache.find(i => i.source === 'pc' || (i.source && String(i.source).startsWith('peer')));
@@ -603,7 +1582,8 @@
       lastPcClipId = latestPc.id;
 
       if (latestPc.kind === 'image' && latestPc.imageId) {
-        const imgUrl = `/api/clipboard/image/${encodeURIComponent(latestPc.imageId)}`;
+        const safeImgId = encodeURIComponent(latestPc.imageId);
+        const imgUrl = `/api/clipboard/image/${safeImgId}`;
         const sizeLabel = latestPc.imageSize ? fmtSize(latestPc.imageSize) : 'PNG';
         box.innerHTML = `
           <div class="clip-banner ${isNew ? 'flash' : ''}" id="pcBannerCard">
@@ -615,7 +1595,7 @@
               <img src="${imgUrl}" alt="最新截图" id="pcBannerImg" />
             </div>
             <div class="clip-banner-actions">
-              <a class="btn btn-sm btn-primary" href="${imgUrl}" download="clipboard-${encodeURIComponent(latestPc.imageId)}.png">保存截图</a>
+              <a class="btn btn-sm btn-primary" href="${imgUrl}" download="clipboard-${esc(safeImgId)}.png">保存截图</a>
               <button type="button" class="btn btn-sm btn-outlined" id="pcBannerZoomBtn">查看大图</button>
             </div>
           </div>`;
@@ -625,51 +1605,62 @@
       }
 
       box.innerHTML = `
-        <div class="clip-banner ${isNew ? 'flash' : ''}" id="pcBannerCard">
+        <div class="clip-banner ${isNew ? 'flash' : ''}" id="pcBannerCard" role="button" tabindex="0">
           <div class="clip-banner-head">
             <span>电脑刚复制</span>
-            <span>点击卡片复制</span>
+            <span>轻点卡片复制</span>
           </div>
           <div class="clip-banner-text">${esc(latestPc.text)}</div>
         </div>`;
-      document.getElementById('pcBannerCard').addEventListener('click', () => copyText(latestPc.text));
+      const bannerCard = document.getElementById('pcBannerCard');
+      bannerCard.addEventListener('click', () => copyText(latestPc.text));
+      bannerCard.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          copyText(latestPc.text);
+        }
+      });
     }
 
     async function loadClipboard(flashNew = false) {
-      const res = await fetch('/api/clipboard');
-      const data = await res.json();
-      clipboardCache = data.items || [];
-      renderLatestBanner(flashNew);
-      const box = document.getElementById('clipList');
-      if (!clipboardCache.length) {
-        box.innerHTML = '<div class="empty">暂无剪贴板记录</div>';
-        return;
-      }
-      box.innerHTML = clipboardCache.map((item, idx) => {
-        const meta = sourceMeta(item.source);
-        if (item.kind === 'image' && item.imageId) {
-          const imgUrl = `/api/clipboard/image/${encodeURIComponent(item.imageId)}`;
-          const sizeStr = item.imageSize ? ` · ${fmtSize(item.imageSize)}` : '';
+      try {
+        const res = await fetch('/api/clipboard');
+        if (!res.ok) return;
+        const data = await res.json();
+        clipboardCache = data.items || [];
+        renderLatestBanner(flashNew);
+        const box = document.getElementById('clipList');
+        if (!clipboardCache.length) {
+          box.innerHTML = '<div class="empty">暂无剪贴板记录</div>';
+          return;
+        }
+        box.innerHTML = clipboardCache.map((item, idx) => {
+          const meta = sourceMeta(item.source);
+          if (item.kind === 'image' && item.imageId) {
+            const safeImgId = encodeURIComponent(item.imageId);
+            const imgUrl = `/api/clipboard/image/${safeImgId}`;
+            const sizeStr = item.imageSize ? ` · ${fmtSize(item.imageSize)}` : '';
+            return `
+              <div class="item">
+                <div class="item-main">
+                  <img class="clip-thumb" src="${imgUrl}" alt="剪贴板截图" data-preview-idx="${idx}" loading="lazy" />
+                  <div class="item-sub"><span class="tag ${meta.cls}">${esc(meta.label)}</span><span class="tag tag-img">PNG</span><span>${esc(sizeStr)}</span></div>
+                </div>
+                <div class="item-actions">
+                  <a class="btn btn-sm btn-tonal" href="${imgUrl}" download="clipboard-${esc(safeImgId)}.png">保存</a>
+                </div>
+              </div>`;
+          }
           return `
             <div class="item">
               <div class="item-main">
-                <img class="clip-thumb" src="${imgUrl}" alt="剪贴板截图" data-preview-idx="${idx}" loading="lazy" />
-                <div class="item-sub"><span class="tag ${meta.cls}">${esc(meta.label)}</span><span class="tag tag-img">PNG</span><span>${esc(sizeStr)}</span></div>
+                <div class="clip-text">${esc(item.text)}</div>
+                <div class="item-sub"><span class="tag ${meta.cls}">${esc(meta.label)}</span></div>
               </div>
-              <div class="item-actions">
-                <a class="btn btn-sm btn-tonal" href="${imgUrl}" download="clipboard-${encodeURIComponent(item.imageId)}.png">保存</a>
-              </div>
+              <button type="button" class="btn btn-sm btn-tonal" data-copy-idx="${idx}">复制</button>
             </div>`;
-        }
-        return `
-          <div class="item">
-            <div class="item-main">
-              <div class="clip-text">${esc(item.text)}</div>
-              <div class="item-sub"><span class="tag ${meta.cls}">${esc(meta.label)}</span></div>
-            </div>
-            <button type="button" class="btn btn-sm btn-tonal" data-copy-idx="${idx}">复制</button>
-          </div>`;
-      }).join('');
+        }).join('');
+      } catch {}
     }
 
     document.getElementById('clipList').addEventListener('click', (e) => {
@@ -686,39 +1677,63 @@
     });
 
     document.getElementById('refreshClipBtn').addEventListener('click', () => loadClipboard(false));
-    document.getElementById('sendClipBtn').addEventListener('click', async () => {
-      const el = document.getElementById('clipInput');
-      const text = el.value.trim();
-      if (!text) return;
-      await fetch('/api/clipboard', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, source: 'phone' }),
-      });
-      el.value = '';
-      toast('已发送到电脑剪贴板');
-      loadClipboard(false);
+    const sendClipBtn = document.getElementById('sendClipBtn');
+    sendClipBtn.addEventListener('click', async () => {
+      const text = clipInputEl.value.trim();
+      if (!text) {
+        toast('请先输入要发送的文字');
+        clipInputEl.focus();
+        return;
+      }
+      sendClipBtn.disabled = true;
+      try {
+        const res = await fetch('/api/clipboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, source: 'phone' }),
+        });
+        if (!res.ok) {
+          toast(`发送失败 (${res.status})`);
+          return;
+        }
+        clipInputEl.value = '';
+        syncClipComposer();
+        toast('已发送到电脑剪贴板');
+        loadClipboard(false);
+      } catch {
+        toast('网络错误，发送失败');
+      } finally {
+        sendClipBtn.disabled = false;
+      }
     });
 
     // ── Transfers & Files ──
     function updateTransferStats(msg) {
       const up = msg.uploadBps || 0;
       const down = msg.downloadBps || 0;
+      const hasSpeed = up > 0 || down > 0;
       const pill = document.getElementById('mobileSpeedPill');
-      if (up > 0 || down > 0) {
-        pill.style.display = 'inline-flex';
-        pill.classList.add('active');
-        document.getElementById('mUpSpeed').textContent = `↑${fmtSpeed(up)}`;
-        document.getElementById('mDownSpeed').textContent = `↓${fmtSpeed(down)}`;
+      const headerRight = document.getElementById('headerRight');
+      const upEl = document.getElementById('mUpSpeed');
+      const downEl = document.getElementById('mDownSpeed');
+      if (hasSpeed) {
+        pill.classList.add('is-visible', 'active');
+        headerRight.classList.add('has-speed');
+        upEl.textContent = up > 0 ? `↑${fmtSpeedShort(up)}` : '';
+        upEl.style.display = up > 0 ? '' : 'none';
+        downEl.textContent = down > 0 ? `↓${fmtSpeedShort(down)}` : '';
+        downEl.style.display = down > 0 ? '' : 'none';
       } else {
-        pill.style.display = 'none';
-        pill.classList.remove('active');
+        pill.classList.remove('is-visible', 'active');
+        headerRight.classList.remove('has-speed');
       }
 
       const active = (msg.activeTransfers || []).filter(t => !localUploads.has(t.id));
+      remoteActiveCount = active.length;
       const box = document.getElementById('remoteTransfers');
       if (!active.length) {
         box.innerHTML = '';
+        syncFileStageVisibility();
         return;
       }
       box.innerHTML = active.map(t => {
@@ -740,12 +1755,14 @@
             </div>
           </div>`;
       }).join('');
+      syncFileStageVisibility();
     }
 
     function renderLocalUploads() {
       const box = document.getElementById('localTransfers');
       if (!localUploads.size) {
         box.innerHTML = '';
+        syncFileStageVisibility();
         return;
       }
       const html = [];
@@ -754,7 +1771,7 @@
         html.push(`
           <div class="transfer-card">
             <div class="transfer-head">
-              <span class="tag tag-phone" style="margin-right:0;">${u.label || '↑ 上传'}</span>
+              <span class="tag tag-phone" style="margin-right:0;">${esc(u.label || '↑ 上传')}</span>
               <div class="transfer-name" title="${esc(u.name)}">${esc(u.name)}</div>
               <span class="transfer-speed">${fmtSpeed(u.speed)}</span>
               <button type="button" class="btn btn-xs btn-danger" data-cancel-upload="${esc(id)}">取消</button>
@@ -767,6 +1784,7 @@
           </div>`);
       }
       box.innerHTML = html.join('');
+      syncFileStageVisibility();
     }
 
     document.getElementById('localTransfers').addEventListener('click', (e) => {
@@ -780,31 +1798,39 @@
     const FOLDER_ICON_SVG = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
 
     async function loadFiles() {
-      const res = await fetch('/api/files');
-      const data = await res.json();
-      const box = document.getElementById('fileList');
-      if (!data.files || !data.files.length) {
-        box.innerHTML = '<div class="empty">暂无共享文件</div>';
-        return;
-      }
-      box.innerHTML = data.files.map(f => {
-        const meta = sourceMeta(f.source);
-        const isDir = !!f.isDir;
-        const sizeBytes = isDir ? (f.totalBytes != null ? f.totalBytes : f.size) : f.size;
-        const dlHref = isDir
-          ? `/api/files/download-folder/${encodeURIComponent(f.id)}`
-          : `/api/files/download/${encodeURIComponent(f.id)}`;
-        const folderTag = isDir ? `<span class="tag tag-folder">文件夹 · ${f.fileCount || 0} 项</span>` : '';
-        return `
-          <div class="item">
-            <div class="item-icon ${isDir ? 'folder' : ''}">${isDir ? FOLDER_ICON_SVG : FILE_ICON_SVG}</div>
-            <div class="item-main">
-              <div class="item-title" title="${esc(f.name)}">${esc(f.name)}</div>
-              <div class="item-sub">${folderTag}<span class="tag ${meta.cls}">${esc(meta.label)}</span><span>${fmtSize(sizeBytes)}</span></div>
-            </div>
-            <a class="btn btn-sm btn-primary" href="${dlHref}" ${isDir ? '' : 'download'} data-dl-name="${esc(f.name)}" data-dl-dir="${isDir ? '1' : '0'}">${isDir ? '打包下载' : '下载'}</a>
-          </div>`;
-      }).join('');
+      try {
+        const res = await fetch('/api/files');
+        if (!res.ok) return;
+        const data = await res.json();
+        const box = document.getElementById('fileList');
+        const files = data.files || [];
+        cachedFilesCount = files.length;
+        if (!files.length) {
+          box.innerHTML = '';
+          syncFileStageVisibility();
+          return;
+        }
+        box.innerHTML = files.map(f => {
+          const meta = sourceMeta(f.source);
+          const isDir = !!f.isDir;
+          const sizeBytes = isDir ? (f.totalBytes != null ? f.totalBytes : f.size) : f.size;
+          const dlHref = isDir
+            ? `/api/files/download-folder/${encodeURIComponent(f.id)}`
+            : `/api/files/download/${encodeURIComponent(f.id)}`;
+          const countNum = Number(f.fileCount) || 0;
+          const folderTag = isDir ? `<span class="tag tag-folder">文件夹 · ${countNum} 项</span>` : '';
+          return `
+            <div class="item">
+              <div class="item-icon ${isDir ? 'folder' : ''}">${isDir ? FOLDER_ICON_SVG : FILE_ICON_SVG}</div>
+              <div class="item-main">
+                <div class="item-title" title="${esc(f.name)}">${esc(f.name)}</div>
+                <div class="item-sub">${folderTag}<span class="tag ${meta.cls}">${esc(meta.label)}</span><span>${fmtSize(sizeBytes)}</span></div>
+              </div>
+              <a class="btn btn-sm btn-primary" href="${dlHref}" ${isDir ? '' : 'download'} data-dl-name="${esc(f.name)}" data-dl-dir="${isDir ? '1' : '0'}">${isDir ? '打包下载' : '下载'}</a>
+            </div>`;
+        }).join('');
+        syncFileStageVisibility();
+      } catch {}
     }
     document.getElementById('refreshFileBtn').addEventListener('click', () => { loadFiles(); loadDiskHint(); });
 
@@ -965,44 +1991,218 @@
       await uploadFolderViaTar(files);
     });
 
-    // ── Web Audio Receiver ──
+    // ── Web Audio Receiver (M3 Switch + Live VU Meter) ──
+    const ICON_PLAY_MINI = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+    const ICON_PAUSE_MINI = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+    const ICON_VOL_ON = '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+    const ICON_VOL_MUTE = '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+
     let isAudio = false, audioWs = null, audioCtx = null, gainNode = null;
     let nextTime = 0, sampleRate = 48000, channels = 2;
+    let lastNonZeroVol = 100;
+    let meterLevel = 0, meterPeak = 0, meterPeakHoldMs = 0, lastAudioChunkMs = 0, meterRafId = 0;
+
     const audioBtn = document.getElementById('audioToggleBtn');
+    const audioSwitchThumb = document.getElementById('audioSwitchThumb');
     const audioPill = document.getElementById('audioStatePill');
+    const audioStateDot = document.getElementById('audioStateDot');
+    const audioStateText = document.getElementById('audioStateText');
+    const audioHeroCard = document.getElementById('audioHeroCard');
+    const audioHeroTitle = document.getElementById('audioHeroTitle');
+    const audioHeroSub = document.getElementById('audioHeroSub');
+    const audioMeterBar = document.getElementById('audioMeterBar');
+    const audioMeterFill = document.getElementById('audioMeterFill');
+    const audioMeterPeak = document.getElementById('audioMeterPeak');
+    const audioLevelLabel = document.getElementById('audioLevelLabel');
+    const audioNavBtn = document.getElementById('tab-audio');
     const volRange = document.getElementById('volRange');
-    volRange.addEventListener('input', () => {
-      document.getElementById('volVal').textContent = volRange.value + '%';
-      if (gainNode) gainNode.gain.value = Number(volRange.value) / 100;
-    });
-    function startAudio() {
-      isAudio = true;
-      audioBtn.textContent = '停止收听';
-      audioBtn.className = 'btn btn-danger audio-btn';
-      audioPill.textContent = '播放中';
-      if (!audioCtx) {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        audioCtx = new Ctx({ latencyHint: 'interactive' });
-        gainNode = audioCtx.createGain();
-        gainNode.gain.value = Number(volRange.value) / 100;
-        gainNode.connect(audioCtx.destination);
+    const volVal = document.getElementById('volVal');
+    const audioMuteBtn = document.getElementById('audioMuteBtn');
+    const volResetBtn = document.getElementById('volResetBtn');
+
+    function syncVolumeUI(val) {
+      const v = Math.max(0, Math.min(150, Number(val) || 0));
+      volRange.value = String(v);
+      volRange.style.setProperty('--vol-pct', `${((v / 150) * 100).toFixed(1)}%`);
+      volVal.textContent = `${v}%`;
+      audioMuteBtn.innerHTML = v === 0 ? ICON_VOL_MUTE : ICON_VOL_ON;
+      audioMuteBtn.setAttribute('aria-label', v === 0 ? '取消静音' : '静音');
+      volResetBtn.classList.toggle('show', v !== 100);
+      if (v > 0) lastNonZeroVol = v;
+      if (gainNode) gainNode.gain.value = v / 100;
+      if (isAudio && v === 0) {
+        audioLevelLabel.textContent = '本地已静音';
+        audioLevelLabel.className = 'audio-level-label';
       }
-      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    syncVolumeUI(100);
+
+    volRange.addEventListener('input', () => syncVolumeUI(volRange.value));
+    audioMuteBtn.addEventListener('click', () => {
+      syncVolumeUI(Number(volRange.value) === 0 ? (lastNonZeroVol || 100) : 0);
+    });
+    volResetBtn.addEventListener('click', () => syncVolumeUI(100));
+
+    function setAudioUI(mode, subOverride) {
+      audioSwitchThumb.innerHTML = mode === 'idle' || mode === 'error' ? ICON_PLAY_MINI : ICON_PAUSE_MINI;
+      audioBtn.setAttribute('aria-checked', mode === 'playing' || mode === 'connecting' ? 'true' : 'false');
+      audioHeroCard.classList.remove('is-playing', 'is-connecting');
+      audioPill.classList.remove('is-playing', 'is-connecting', 'is-error');
+      audioStateDot.classList.remove('ok', 'warn', 'err', 'is-pulse');
+      audioNavBtn.classList.toggle('is-live', mode === 'playing');
+
+      if (mode === 'connecting') {
+        audioHeroCard.classList.add('is-connecting');
+        audioPill.classList.add('is-connecting');
+        audioStateDot.classList.add('warn');
+        audioStateText.textContent = '连接中';
+        audioHeroTitle.textContent = '正在连接音频流…';
+        audioHeroSub.textContent = subOverride || '等待电脑音频服务响应';
+      } else if (mode === 'playing') {
+        audioHeroCard.classList.add('is-playing');
+        audioPill.classList.add('is-playing');
+        audioStateDot.classList.add('ok', 'is-pulse');
+        audioStateText.textContent = '播放中';
+        audioHeroTitle.textContent = '正在实时收听';
+        const chLabel = channels === 1 ? '单声道' : `${channels} 声道`;
+        audioHeroSub.textContent = subOverride || `${Math.round(sampleRate / 1000)} kHz · ${chLabel} · 低延迟`;
+      } else if (mode === 'error') {
+        audioPill.classList.add('is-error');
+        audioStateDot.classList.add('err');
+        audioStateText.textContent = '未连接';
+        audioHeroTitle.textContent = '音频流已中断';
+        audioHeroSub.textContent = subOverride || '请检查电脑端音频采集是否开启';
+      } else {
+        audioStateText.textContent = '未播放';
+        audioHeroTitle.textContent = '未开启收听';
+        audioHeroSub.textContent = subOverride || '轻触右侧开关，实时接收电脑声音';
+      }
+    }
+    setAudioUI('idle');
+
+    function tickAudioMeter() {
+      const now = performance.now();
+      const silentMs = now - lastAudioChunkMs;
+      if (!isAudio || silentMs > 300) {
+        meterLevel *= 0.80;
+        if (meterLevel < 0.5) meterLevel = 0;
+      } else {
+        meterLevel *= 0.90;
+      }
+      if (now > meterPeakHoldMs) {
+        meterPeak = Math.max(meterLevel, meterPeak - 1.6);
+      }
+
+      const pct = Math.min(100, Math.max(0, meterLevel));
+      const peakPct = Math.min(100, Math.max(0, meterPeak));
+      audioMeterFill.style.width = `${pct.toFixed(1)}%`;
+      audioMeterBar.setAttribute('aria-valuenow', String(Math.round(pct)));
+      if (peakPct > 2) {
+        audioMeterPeak.style.left = `${peakPct.toFixed(1)}%`;
+        audioMeterPeak.classList.add('show');
+      } else {
+        audioMeterPeak.classList.remove('show');
+      }
+
+      if (!isAudio) {
+        audioLevelLabel.textContent = '当前无声音输入';
+        audioLevelLabel.className = 'audio-level-label';
+      } else if (Number(volRange.value) === 0) {
+        audioLevelLabel.textContent = '本地已静音';
+        audioLevelLabel.className = 'audio-level-label';
+      } else if (pct >= 82) {
+        audioLevelLabel.textContent = `电平偏高 · ${Math.round(pct)}%`;
+        audioLevelLabel.className = 'audio-level-label is-high';
+      } else if (pct >= 2) {
+        audioLevelLabel.textContent = `信号正常 · ${Math.round(pct)}%`;
+        audioLevelLabel.className = 'audio-level-label is-active';
+      } else {
+        audioLevelLabel.textContent = silentMs > 1200 ? '等待声音信号' : '当前无声音输入';
+        audioLevelLabel.className = 'audio-level-label';
+      }
+
+      if (isAudio || pct > 0.5 || peakPct > 2) {
+        meterRafId = requestAnimationFrame(tickAudioMeter);
+      } else {
+        meterRafId = 0;
+        audioMeterFill.style.width = '0%';
+        audioMeterPeak.classList.remove('show');
+      }
+    }
+
+    function ensureMeterLoop() {
+      if (!meterRafId) meterRafId = requestAnimationFrame(tickAudioMeter);
+    }
+
+    function startAudio() {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) {
+        setAudioUI('error', '当前浏览器不支持 Web Audio 播放');
+        toast('浏览器不支持音频播放');
+        return;
+      }
+      isAudio = true;
+      setAudioUI('connecting');
+      try {
+        if (!audioCtx) {
+          audioCtx = new Ctx({ latencyHint: 'interactive' });
+          gainNode = audioCtx.createGain();
+          gainNode.gain.value = Number(volRange.value) / 100;
+          gainNode.connect(audioCtx.destination);
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      } catch {
+        isAudio = false;
+        setAudioUI('error', '无法初始化音频设备');
+        toast('音频初始化失败');
+        return;
+      }
+
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      audioWs = new WebSocket(`${proto}//${location.host}/ws/audio`);
-      audioWs.binaryType = 'arraybuffer';
-      audioWs.onmessage = (ev) => {
+      const ws = new WebSocket(`${proto}//${location.host}/ws/audio`);
+      ws.binaryType = 'arraybuffer';
+      audioWs = ws;
+
+      ws.onopen = () => {
+        if (!isAudio || audioWs !== ws) return;
+        setAudioUI('playing');
+        ensureMeterLoop();
+      };
+      ws.onmessage = (ev) => {
+        if (!isAudio || audioWs !== ws) return;
         if (typeof ev.data === 'string') {
           try {
             const cfg = JSON.parse(ev.data);
             sampleRate = cfg.sampleRate || 48000;
             channels = cfg.channels || 2;
+            setAudioUI('playing');
           } catch {}
           return;
         }
         const int16 = new Int16Array(ev.data);
         const frames = Math.floor(int16.length / channels);
         if (frames <= 0) return;
+
+        // Fast RMS / peak estimate for live VU feedback
+        let sumSq = 0;
+        const step = Math.max(1, Math.floor(int16.length / 256));
+        let sampled = 0;
+        for (let i = 0; i < int16.length; i += step) {
+          const s = int16[i] / 32768.0;
+          sumSq += s * s;
+          sampled++;
+        }
+        const rms = sampled > 0 ? Math.sqrt(sumSq / sampled) : 0;
+        const levelPct = Math.min(100, Math.pow(Math.min(1, rms * 2.1), 0.72) * 100);
+        if (levelPct > meterLevel) meterLevel = levelPct;
+        else meterLevel = meterLevel * 0.65 + levelPct * 0.35;
+        if (meterLevel >= meterPeak) {
+          meterPeak = meterLevel;
+          meterPeakHoldMs = performance.now() + 700;
+        }
+        lastAudioChunkMs = performance.now();
+        ensureMeterLoop();
+
         const buf = audioCtx.createBuffer(channels, frames, sampleRate);
         for (let ch = 0; ch < channels; ch++) {
           const out = buf.getChannelData(ch);
@@ -1016,17 +2216,33 @@
         src.start(nextTime);
         nextTime += buf.duration;
       };
-      audioWs.onclose = () => { if (isAudio) stopAudio(); };
+      ws.onerror = () => {
+        if (!isAudio || audioWs !== ws) return;
+        stopAudio(true);
+      };
+      ws.onclose = () => {
+        if (isAudio && audioWs === ws) stopAudio(true);
+      };
+      ensureMeterLoop();
     }
-    function stopAudio() {
+
+    function stopAudio(unexpected = false) {
       isAudio = false;
-      if (audioWs) { audioWs.close(); audioWs = null; }
+      if (audioWs) {
+        const prev = audioWs;
+        audioWs = null;
+        try { prev.close(); } catch {}
+      }
       nextTime = 0;
-      audioBtn.textContent = '开始收听';
-      audioBtn.className = 'btn btn-primary audio-btn';
-      audioPill.textContent = '未播放';
+      if (unexpected) {
+        setAudioUI('error', '音频连接已断开，可重新开启');
+        toast('音频连接已断开');
+      } else {
+        setAudioUI('idle');
+      }
+      ensureMeterLoop();
     }
-    audioBtn.addEventListener('click', () => isAudio ? stopAudio() : startAudio());
+    audioBtn.addEventListener('click', () => isAudio ? stopAudio(false) : startAudio());
 
     // ── Realtime WebSocket ──
     function connectWS() {
@@ -1034,7 +2250,13 @@
       const ws = new WebSocket(`${proto}//${location.host}/ws?role=mobile`);
       const dot = document.getElementById('wsDot');
       const txt = document.getElementById('wsText');
-      ws.onopen = () => { dot.className = 'dot ok'; txt.textContent = '已连接'; };
+      const pill = document.getElementById('wsStatusPill');
+      ws.onopen = () => {
+        dot.className = 'dot ok';
+        txt.textContent = '已连接';
+        pill.title = 'WebSocket 已连接';
+        pill.setAttribute('aria-label', '连接状态：已连接');
+      };
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
@@ -1069,6 +2291,8 @@
       ws.onclose = () => {
         dot.className = 'dot warn';
         txt.textContent = '重连中';
+        pill.title = 'WebSocket 重连中';
+        pill.setAttribute('aria-label', '连接状态：重连中');
         setTimeout(connectWS, 1500);
       };
     }
@@ -1080,6 +2304,8 @@
       toast(link.dataset.dlDir === '1' ? `正在打包下载：${name}` : `已开始下载：${name}`);
     });
 
+    updateOptionsSummary();
+    syncFileStageVisibility();
     loadDiskHint();
     loadClipboard(false);
     loadFiles();
