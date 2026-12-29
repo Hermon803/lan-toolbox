@@ -21,10 +21,15 @@ import android.util.Log;
 import java.io.DataInputStream;
 import java.io.EOFException;
 import java.io.IOException;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 
 public class AudioStreamService extends Service {
     private static final String TAG = "LanAudio";
@@ -34,13 +39,23 @@ public class AudioStreamService extends Service {
 
     public static final String EXTRA_HOST = "host";
     public static final String EXTRA_PORT = "port";
-    public static final String EXTRA_LATENCY_MODE = "latency_mode"; // 0=low, 1=balanced, 2=stable
+    public static final String EXTRA_UDP_PORT = "udp_port";
+    public static final String EXTRA_LATENCY_MODE = "latency_mode";     // 0=low, 1=balanced, 2=stable
+    public static final String EXTRA_TRANSPORT_MODE = "transport_mode"; // 0=TCP 32f, 1=UDP 32f, 2=UDP 16i
+
+    public static final int TRANSPORT_TCP_F32 = 0;
+    public static final int TRANSPORT_UDP_F32 = 1;
+    public static final int TRANSPORT_UDP_I16 = 2;
 
     private static final String CHANNEL_ID = "lan_audio_playback";
     private static final int NOTIFICATION_ID = 1001;
 
     private static final int ENC_PCM_INT16 = 1;
     private static final int ENC_PCM_FLOAT32 = 3;
+
+    private static final byte[] SUB_F32 = "LAUD_SUB:32F".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] SUB_I16 = "LAUD_SUB:16I".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] UNSUB = "LAUD_UNSUB".getBytes(StandardCharsets.UTF_8);
 
     public interface StatusListener {
         void onStatusChanged(boolean running, String status, String formatInfo, String bitrateInfo);
@@ -52,14 +67,17 @@ public class AudioStreamService extends Service {
     public static volatile String currentBitrate = "--";
     public static volatile float currentGain = 1.0f;
     public static volatile int currentLatencyMode = 1;
+    public static volatile int currentTransportMode = TRANSPORT_UDP_F32;
     public static volatile StatusListener listener = null;
 
     private Thread streamThread;
     private volatile Socket activeSocket;
+    private volatile DatagramSocket activeUdpSocket;
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
     private volatile String host = "";
     private volatile int port = 8081;
+    private volatile int udpPort = 8083;
 
     @Override
     public void onCreate() {
@@ -92,14 +110,17 @@ public class AudioStreamService extends Service {
         if (ACTION_START.equals(action)) {
             host = intent.getStringExtra(EXTRA_HOST);
             port = intent.getIntExtra(EXTRA_PORT, 8081);
+            udpPort = intent.getIntExtra(EXTRA_UDP_PORT, 8083);
             currentLatencyMode = intent.getIntExtra(EXTRA_LATENCY_MODE, 1);
+            currentTransportMode = intent.getIntExtra(EXTRA_TRANSPORT_MODE, TRANSPORT_UDP_F32);
             if (host == null || host.trim().isEmpty()) {
                 notifyState(false, "IP 不能为空", "--", "--");
                 stopSelf();
                 return START_NOT_STICKY;
             }
             host = host.trim();
-            startForegroundWithNotification("正在连接 " + host + ":" + port);
+            int showPort = (currentTransportMode == TRANSPORT_TCP_F32) ? port : udpPort;
+            startForegroundWithNotification("正在连接 " + host + ":" + showPort);
             startStreaming();
             return START_STICKY;
         }
@@ -163,30 +184,22 @@ public class AudioStreamService extends Service {
 
     private void acquireLocks() {
         try {
-            if (wakeLock != null && !wakeLock.isHeld()) {
-                wakeLock.acquire();
-            }
+            if (wakeLock != null && !wakeLock.isHeld()) wakeLock.acquire();
         } catch (Exception ignored) {
         }
         try {
-            if (wifiLock != null && !wifiLock.isHeld()) {
-                wifiLock.acquire();
-            }
+            if (wifiLock != null && !wifiLock.isHeld()) wifiLock.acquire();
         } catch (Exception ignored) {
         }
     }
 
     private void releaseLocks() {
         try {
-            if (wakeLock != null && wakeLock.isHeld()) {
-                wakeLock.release();
-            }
+            if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         } catch (Exception ignored) {
         }
         try {
-            if (wifiLock != null && wifiLock.isHeld()) {
-                wifiLock.release();
-            }
+            if (wifiLock != null && !wifiLock.isHeld()) wifiLock.release();
         } catch (Exception ignored) {
         }
     }
@@ -198,7 +211,10 @@ public class AudioStreamService extends Service {
         isRunning = true;
         notifyState(true, "连接中...", "--", "--");
 
-        streamThread = new Thread(this::streamLoop, "LanAudioStream");
+        Runnable target = (currentTransportMode == TRANSPORT_TCP_F32)
+                ? this::tcpStreamLoop
+                : this::udpStreamLoop;
+        streamThread = new Thread(target, "LanAudioStream");
         streamThread.start();
     }
 
@@ -206,10 +222,16 @@ public class AudioStreamService extends Service {
         isRunning = false;
         Socket s = activeSocket;
         if (s != null) {
+            try { s.close(); } catch (IOException ignored) {}
+        }
+        DatagramSocket us = activeUdpSocket;
+        if (us != null) {
             try {
-                s.close();
-            } catch (IOException ignored) {
+                InetAddress addr = InetAddress.getByName(host);
+                us.send(new DatagramPacket(UNSUB, UNSUB.length, addr, udpPort));
+            } catch (Exception ignored) {
             }
+            us.close();
         }
         if (streamThread != null) {
             streamThread.interrupt();
@@ -274,10 +296,7 @@ public class AudioStreamService extends Service {
                     lastErr = e;
                     Log.w(TAG, "AudioTrack init failed (float=" + tryFloat + ", perf=" + perf + "): " + e);
                     if (t != null) {
-                        try {
-                            t.release();
-                        } catch (Exception ignored) {
-                        }
+                        try { t.release(); } catch (Exception ignored) {}
                     }
                 }
             }
@@ -285,7 +304,210 @@ public class AudioStreamService extends Service {
         throw new IllegalStateException("音频初始化失败: " + (lastErr != null ? lastErr.getMessage() : "unknown"));
     }
 
-    private void streamLoop() {
+    private void writePcm(
+            AudioTrack track,
+            byte[] pcmBuf,
+            int offset,
+            int payloadLen,
+            boolean inputFloat,
+            boolean outputFloat,
+            float[] floatBuf,
+            short[] shortBuf
+    ) {
+        float gain = currentGain;
+        if (inputFloat) {
+            int sampleCount = payloadLen / 4;
+            ByteBuffer.wrap(pcmBuf, offset, payloadLen)
+                    .order(ByteOrder.LITTLE_ENDIAN)
+                    .asFloatBuffer()
+                    .get(floatBuf, 0, sampleCount);
+            if (outputFloat) {
+                if (Math.abs(gain - 1.0f) > 0.01f) {
+                    for (int i = 0; i < sampleCount; i++) {
+                        float v = floatBuf[i] * gain;
+                        if (v > 1.0f) v = 1.0f;
+                        else if (v < -1.0f) v = -1.0f;
+                        floatBuf[i] = v;
+                    }
+                }
+                track.write(floatBuf, 0, sampleCount, AudioTrack.WRITE_BLOCKING);
+            } else {
+                for (int i = 0; i < sampleCount; i++) {
+                    float v = floatBuf[i] * gain;
+                    if (v > 1.0f) v = 1.0f;
+                    else if (v < -1.0f) v = -1.0f;
+                    shortBuf[i] = (short) Math.round(v * 32767f);
+                }
+                track.write(shortBuf, 0, sampleCount);
+            }
+        } else {
+            int sampleCount = payloadLen / 2;
+            ByteBuffer.wrap(pcmBuf, offset, payloadLen)
+                    .order(ByteOrder.LITTLE_ENDIAN)
+                    .asShortBuffer()
+                    .get(shortBuf, 0, sampleCount);
+            if (Math.abs(gain - 1.0f) > 0.01f) {
+                for (int i = 0; i < sampleCount; i++) {
+                    int v = Math.round(shortBuf[i] * gain);
+                    if (v > 32767) v = 32767;
+                    else if (v < -32768) v = -32768;
+                    shortBuf[i] = (short) v;
+                }
+            }
+            track.write(shortBuf, 0, sampleCount);
+        }
+    }
+
+    private void udpStreamLoop() {
+        Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO);
+        DatagramSocket socket = null;
+        AudioTrack track = null;
+        boolean outputFloat = false;
+        int curSr = 0;
+        int curCh = 0;
+        int curEnc = 0;
+        String fmtText = "--";
+        byte[] subBytes = (currentTransportMode == TRANSPORT_UDP_I16) ? SUB_I16 : SUB_F32;
+
+        try {
+            InetAddress serverAddr = InetAddress.getByName(host);
+            socket = new DatagramSocket();
+            socket.setReceiveBufferSize(65536);
+            socket.setSoTimeout(1200);
+            try {
+                socket.setTrafficClass(0xB8);
+            } catch (Exception ignored) {
+            }
+            activeUdpSocket = socket;
+
+            DatagramPacket subPkt = new DatagramPacket(subBytes, subBytes.length, serverAddr, udpPort);
+            socket.send(subPkt);
+            long lastSubAt = System.currentTimeMillis();
+            long lastPktAt = 0;
+            boolean hasPlayed = false;
+
+            byte[] pktBuf = new byte[2048];
+            DatagramPacket rxPkt = new DatagramPacket(pktBuf, pktBuf.length);
+            float[] floatBuf = new float[2048];
+            short[] shortBuf = new short[4096];
+
+            Integer lastSeq = null;
+            long bytesAccum = 0;
+            long lastStatMs = System.currentTimeMillis();
+
+            notifyState(true, "等待音频...", "UDP " + (currentTransportMode == TRANSPORT_UDP_I16 ? "16i" : "32f"), "--");
+
+            while (isRunning) {
+                long now = System.currentTimeMillis();
+                if (now - lastSubAt >= 1500) {
+                    try {
+                        socket.send(subPkt);
+                    } catch (Exception ignored) {
+                    }
+                    lastSubAt = now;
+                }
+
+                try {
+                    socket.receive(rxPkt);
+                } catch (SocketTimeoutException e) {
+                    if (hasPlayed && now - lastPktAt > 3000) {
+                        notifyState(true, "电脑静音/待机中", fmtText, "0 kbps");
+                    }
+                    continue;
+                }
+
+                int len = rxPkt.getLength();
+                if (len <= 16
+                        || pktBuf[0] != 'L'
+                        || pktBuf[1] != 'A'
+                        || pktBuf[2] != 'U'
+                        || pktBuf[3] != '2') {
+                    continue;
+                }
+
+                ByteBuffer hb = ByteBuffer.wrap(pktBuf, 0, 16).order(ByteOrder.LITTLE_ENDIAN);
+                int seq = hb.getInt(4);
+                int sampleRate = hb.getInt(8);
+                int channels = hb.getShort(12) & 0xFFFF;
+                int encoding = hb.getShort(14) & 0xFFFF;
+                int payloadLen = len - 16;
+
+                if (sampleRate < 8000 || sampleRate > 192000 || (channels != 1 && channels != 2)) {
+                    continue;
+                }
+                if (lastSeq != null) {
+                    int diff = seq - lastSeq; // 带符号 32 位差值兼容回绕
+                    if (diff <= 0 && diff > -1000) {
+                        continue; // 丢弃乱序旧包与重复包
+                    }
+                }
+                lastSeq = seq;
+                lastPktAt = now;
+
+                boolean inputFloat = (encoding == ENC_PCM_FLOAT32);
+                int sampleCount = inputFloat ? (payloadLen / 4) : (payloadLen / 2);
+                if (sampleCount <= 0) continue;
+                if (floatBuf.length < sampleCount) floatBuf = new float[sampleCount];
+                if (shortBuf.length < sampleCount) shortBuf = new short[sampleCount];
+
+                if (track == null || curSr != sampleRate || curCh != channels || curEnc != encoding) {
+                    if (track != null) {
+                        try { track.stop(); track.release(); } catch (Exception ignored) {}
+                    }
+                    int channelConfig = (channels == 1)
+                            ? AudioFormat.CHANNEL_OUT_MONO
+                            : AudioFormat.CHANNEL_OUT_STEREO;
+                    TrackHolder holder = buildCompatibleTrack(sampleRate, channelConfig, inputFloat, currentLatencyMode);
+                    track = holder.track;
+                    outputFloat = holder.outputFloat;
+                    curSr = sampleRate;
+                    curCh = channels;
+                    curEnc = encoding;
+                    track.play();
+                    acquireLocks();
+                    hasPlayed = true;
+                    fmtText = String.format("UDP %.1fk · %s", sampleRate / 1000f, holder.modeLabel);
+                    notifyState(true, "播放中", fmtText, "--");
+                    updateNotification("极速播放 · " + fmtText);
+                }
+
+                writePcm(track, pktBuf, 16, payloadLen, inputFloat, outputFloat, floatBuf, shortBuf);
+
+                bytesAccum += payloadLen;
+                if (now - lastStatMs >= 1000) {
+                    long kbps = Math.round((bytesAccum * 8.0) / (now - lastStatMs));
+                    notifyState(true, "播放中", fmtText, kbps + " kbps");
+                    bytesAccum = 0;
+                    lastStatMs = now;
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "udpStreamLoop error", e);
+            if (isRunning) {
+                String msg = e.getMessage();
+                if (msg == null || msg.isEmpty()) msg = e.getClass().getSimpleName();
+                if (msg.length() > 26) msg = msg.substring(0, 26);
+                notifyState(false, "UDP 异常: " + msg, currentFormat, "--");
+            }
+        } finally {
+            isRunning = false;
+            activeUdpSocket = null;
+            releaseLocks();
+            if (track != null) {
+                try { track.stop(); track.release(); } catch (Exception ignored) {}
+            }
+            if (socket != null && !socket.isClosed()) {
+                try {
+                    InetAddress serverAddr = InetAddress.getByName(host);
+                    socket.send(new DatagramPacket(UNSUB, UNSUB.length, serverAddr, udpPort));
+                } catch (Exception ignored) {
+                }
+                socket.close();
+            }
+        }
+    }
+
+    private void tcpStreamLoop() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO);
 
         long reconnectDelayMs = 1000;
@@ -308,7 +530,6 @@ public class AudioStreamService extends Service {
 
                 DataInputStream in = new DataInputStream(socket.getInputStream());
 
-                // 读取 16 字节 LAUD 协议头
                 byte[] header = new byte[16];
                 in.readFully(header);
                 if (header[0] != 'L' || header[1] != 'A' || header[2] != 'U' || header[3] != 'D') {
@@ -330,11 +551,10 @@ public class AudioStreamService extends Service {
                 boolean outputFloat = holder.outputFloat;
 
                 track.play();
-                // 仅在真正连上播放期间持有低延迟 Wi-Fi/CPU 锁，断线重连期间释放省电
                 acquireLocks();
                 reconnectDelayMs = 1000;
 
-                String fmtText = String.format("%.1fkHz · %s", sampleRate / 1000f, holder.modeLabel);
+                String fmtText = String.format("TCP %.1fk · %s", sampleRate / 1000f, holder.modeLabel);
                 notifyState(true, "播放中", fmtText, "--");
                 updateNotification("正在播放 · " + fmtText);
 
@@ -360,58 +580,10 @@ public class AudioStreamService extends Service {
                     }
                     in.readFully(pcmBuf, 0, payloadLen);
 
-                    float gain = currentGain;
-                    if (inputFloat) {
-                        int sampleCount = payloadLen / 4;
-                        if (floatBuf.length < sampleCount) {
-                            floatBuf = new float[sampleCount];
-                        }
-                        ByteBuffer.wrap(pcmBuf, 0, payloadLen)
-                                .order(ByteOrder.LITTLE_ENDIAN)
-                                .asFloatBuffer()
-                                .get(floatBuf, 0, sampleCount);
-                        if (outputFloat) {
-                            if (Math.abs(gain - 1.0f) > 0.01f) {
-                                for (int i = 0; i < sampleCount; i++) {
-                                    float v = floatBuf[i] * gain;
-                                    if (v > 1.0f) v = 1.0f;
-                                    else if (v < -1.0f) v = -1.0f;
-                                    floatBuf[i] = v;
-                                }
-                            }
-                            track.write(floatBuf, 0, sampleCount, AudioTrack.WRITE_BLOCKING);
-                        } else {
-                            // 兼容降级：将 Float32 转为 Int16 输出
-                            if (shortBuf.length < sampleCount) {
-                                shortBuf = new short[sampleCount];
-                            }
-                            for (int i = 0; i < sampleCount; i++) {
-                                float v = floatBuf[i] * gain;
-                                if (v > 1.0f) v = 1.0f;
-                                else if (v < -1.0f) v = -1.0f;
-                                shortBuf[i] = (short) Math.round(v * 32767f);
-                            }
-                            track.write(shortBuf, 0, sampleCount);
-                        }
-                    } else {
-                        int sampleCount = payloadLen / 2;
-                        if (shortBuf.length < sampleCount) {
-                            shortBuf = new short[sampleCount];
-                        }
-                        ByteBuffer.wrap(pcmBuf, 0, payloadLen)
-                                .order(ByteOrder.LITTLE_ENDIAN)
-                                .asShortBuffer()
-                                .get(shortBuf, 0, sampleCount);
-                        if (Math.abs(gain - 1.0f) > 0.01f) {
-                            for (int i = 0; i < sampleCount; i++) {
-                                int v = Math.round(shortBuf[i] * gain);
-                                if (v > 32767) v = 32767;
-                                else if (v < -32768) v = -32768;
-                                shortBuf[i] = (short) v;
-                            }
-                        }
-                        track.write(shortBuf, 0, sampleCount);
-                    }
+                    int sampleCount = inputFloat ? (payloadLen / 4) : (payloadLen / 2);
+                    if (floatBuf.length < sampleCount) floatBuf = new float[sampleCount];
+                    if (shortBuf.length < sampleCount) shortBuf = new short[sampleCount];
+                    writePcm(track, pcmBuf, 0, payloadLen, inputFloat, outputFloat, floatBuf, shortBuf);
 
                     bytesAccum += payloadLen;
                     long now = System.currentTimeMillis();
@@ -427,7 +599,7 @@ public class AudioStreamService extends Service {
                     notifyState(true, "服务端断开，重连中", currentFormat, "--");
                 }
             } catch (Exception e) {
-                Log.e(TAG, "streamLoop error", e);
+                Log.e(TAG, "tcpStreamLoop error", e);
                 if (isRunning) {
                     String msg = e.getClass().getSimpleName();
                     if (e.getMessage() != null && !e.getMessage().isEmpty()) {
@@ -442,17 +614,10 @@ public class AudioStreamService extends Service {
                 activeSocket = null;
                 releaseLocks();
                 if (track != null) {
-                    try {
-                        track.stop();
-                        track.release();
-                    } catch (Exception ignored) {
-                    }
+                    try { track.stop(); track.release(); } catch (Exception ignored) {}
                 }
                 if (socket != null) {
-                    try {
-                        socket.close();
-                    } catch (IOException ignored) {
-                    }
+                    try { socket.close(); } catch (IOException ignored) {}
                 }
             }
 

@@ -5,6 +5,7 @@ mod clipboard;
 mod core;
 mod dialog;
 mod folder_stream;
+mod mic;
 mod net_services;
 mod peers;
 mod state;
@@ -13,9 +14,11 @@ mod web;
 
 use crate::audio::AudioEngine;
 use crate::core::{
-    APP_VERSION, AudioClientHub, DEFAULT_DISCOVER_PORT, DEFAULT_HTTP_PORT, DEFAULT_TCP_PORT,
-    find_free_port, get_app_dir, get_hostname, get_primary_ip, get_shared_dir,
+    APP_VERSION, AudioClientHub, DEFAULT_DISCOVER_PORT, DEFAULT_HTTP_PORT, DEFAULT_MIC_PORT,
+    DEFAULT_TCP_PORT, DEFAULT_UDP_AUDIO_PORT, find_free_port, get_app_dir, get_hostname,
+    get_primary_ip, get_shared_dir,
 };
+use crate::mic::MicReceiverEngine;
 use crate::state::AppState;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -25,6 +28,8 @@ struct CliArgs {
     http_port: u16,
     tcp_port: u16,
     discover_port: u16,
+    udp_audio_port: u16,
+    mic_port: u16,
     device_index: Option<usize>,
     data_dir: Option<PathBuf>,
     browser: bool,
@@ -35,6 +40,8 @@ fn parse_args() -> CliArgs {
     let mut http_port = DEFAULT_HTTP_PORT;
     let mut tcp_port = DEFAULT_TCP_PORT;
     let mut discover_port = DEFAULT_DISCOVER_PORT;
+    let mut udp_audio_port = DEFAULT_UDP_AUDIO_PORT;
+    let mut mic_port = DEFAULT_MIC_PORT;
     let mut device_index = None;
     let mut data_dir = None;
     let mut browser = false;
@@ -64,6 +71,20 @@ fn parse_args() -> CliArgs {
                     discover_port = p;
                 }
             }
+            "--udp-audio-port" => {
+                if let Some(v) = it.next()
+                    && let Ok(p) = v.parse::<u16>()
+                {
+                    udp_audio_port = p;
+                }
+            }
+            "--mic-port" => {
+                if let Some(v) = it.next()
+                    && let Ok(p) = v.parse::<u16>()
+                {
+                    mic_port = p;
+                }
+            }
             "-d" | "--device" => {
                 if let Some(v) = it.next()
                     && let Ok(d) = v.parse::<usize>()
@@ -88,6 +109,8 @@ fn parse_args() -> CliArgs {
         http_port,
         tcp_port,
         discover_port,
+        udp_audio_port,
+        mic_port,
         device_index,
         data_dir,
         browser,
@@ -125,6 +148,8 @@ fn spawn_backend(
     http_port: u16,
     tcp_port: u16,
     discover_port: u16,
+    udp_audio_port: u16,
+    mic_port: u16,
     device_index: Option<usize>,
     data_dir_opt: Option<PathBuf>,
 ) -> Result<Arc<AppState>, String> {
@@ -135,19 +160,24 @@ fn spawn_backend(
 
     let audio_hub = AudioClientHub::default();
     let audio = AudioEngine::new(audio_hub.clone());
+    let mic = MicReceiverEngine::new(mic_port);
     let state = AppState::new(
         data_dir,
         hostname,
         http_port,
         tcp_port,
         discover_port,
+        udp_audio_port,
+        mic_port,
         shared_dir,
         audio_hub,
         Arc::clone(&audio),
+        mic,
     );
     audio.start(device_index);
 
     net_services::spawn_discovery_responder(Arc::clone(&state));
+    net_services::spawn_udp_audio_control(Arc::clone(&state));
 
     let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
     let server_state = Arc::clone(&state);
@@ -290,6 +320,7 @@ fn run_webview_window(pc_url: &str, state: Arc<AppState>) -> Result<(), String> 
             state.request_stop();
             clipboard::stop_clipboard_watcher();
             state.audio.shutdown();
+            state.mic.shutdown();
             *control_flow = ControlFlow::Exit;
         }
     });
@@ -311,6 +342,7 @@ fn wait_until_ctrl_c(state: Arc<AppState>) {
     state.request_stop();
     clipboard::stop_clipboard_watcher();
     state.audio.shutdown();
+    state.mic.shutdown();
 }
 
 fn main() {
@@ -339,6 +371,8 @@ fn main() {
         http_port,
         tcp_port,
         args.discover_port,
+        args.udp_audio_port,
+        args.mic_port,
         args.device_index,
         args.data_dir,
     ) {

@@ -5,6 +5,7 @@ use crate::core::{
     event_channel, make_qr_svg, make_short_id, normalize_clipboard_text, now_unix_secs,
     sha256_hex, sha256_text_hex,
 };
+use crate::mic::MicReceiverEngine;
 use crate::peers::PeerManager;
 use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
@@ -23,11 +24,14 @@ pub struct AppState {
     pub http_port: u16,
     pub tcp_port: u16,
     pub discover_port: u16,
+    pub udp_audio_port: u16,
+    pub mic_port: u16,
     pub shared_dir: PathBuf,
 
     pub events_tx: broadcast::Sender<String>,
     pub audio_hub: AudioClientHub,
     pub audio: Arc<AudioEngine>,
+    pub mic: Arc<MicReceiverEngine>,
     pub peers: Arc<PeerManager>,
 
     pub files: RwLock<HashMap<String, SharedFile>>,
@@ -56,9 +60,12 @@ impl AppState {
         http_port: u16,
         tcp_port: u16,
         discover_port: u16,
+        udp_audio_port: u16,
+        mic_port: u16,
         shared_dir: PathBuf,
         audio_hub: AudioClientHub,
         audio: Arc<AudioEngine>,
+        mic: Arc<MicReceiverEngine>,
     ) -> Arc<Self> {
         let events_tx = event_channel();
         let peers = PeerManager::load_or_init(
@@ -77,10 +84,13 @@ impl AppState {
             http_port,
             tcp_port,
             discover_port,
+            udp_audio_port,
+            mic_port,
             shared_dir,
             events_tx,
             audio_hub,
             audio,
+            mic,
             peers,
             files: RwLock::new(HashMap::new()),
             clipboard: Mutex::new(Vec::new()),
@@ -438,6 +448,7 @@ impl AppState {
     pub fn request_stop(&self) {
         self.stop_flag.store(true, Ordering::SeqCst);
         self.audio.stop();
+        self.mic.stop();
     }
 
     pub fn is_stopping(&self) -> bool {

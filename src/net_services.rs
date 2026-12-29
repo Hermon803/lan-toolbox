@@ -1,4 +1,7 @@
-use crate::core::{APP_VERSION, DISCOVER_REQ, ENC_PCM_FLOAT32, MAGIC};
+use crate::core::{
+    APP_VERSION, DISCOVER_REQ, ENC_PCM_FLOAT32, MAGIC, UDP_SUB_F32, UDP_SUB_I16, UDP_UNSUB,
+    UdpAudioEncoding,
+};
 use crate::state::AppState;
 use serde_json::{Value, json};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket};
@@ -15,6 +18,8 @@ pub fn spawn_discovery_responder(state: Arc<AppState>) {
         "deviceId": state.device_id,
         "name": state.hostname,
         "tcpPort": state.tcp_port,
+        "udpAudioPort": state.udp_audio_port,
+        "micPort": state.mic_port,
         "httpPort": state.http_port,
         "version": APP_VERSION,
     })
@@ -122,6 +127,55 @@ fn handle_discovery_beacon(state: &AppState, val: &Value, addr: SocketAddr) {
         .record_discovered(peer_id.to_string(), name, host, http_port, tcp_port, version);
 }
 
+pub fn spawn_udp_audio_control(state: Arc<AppState>) {
+    let port = state.udp_audio_port;
+    std::thread::Builder::new()
+        .name("udp-audio-ctrl".to_string())
+        .spawn(move || {
+            let Ok(sock) = UdpSocket::bind(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, port)) else {
+                eprintln!("[audio] bind UDP audio port {port} failed");
+                return;
+            };
+            let _ = sock.set_read_timeout(Some(Duration::from_millis(500)));
+            let sock = Arc::new(sock);
+            state.audio_hub.set_udp_socket(Arc::clone(&sock));
+
+            let mut buf = [0u8; 256];
+            let mut last_prune = Instant::now();
+
+            while !state.is_stopping() {
+                if last_prune.elapsed() >= Duration::from_secs(1) {
+                    state.audio_hub.prune_expired_udp_subs();
+                    last_prune = Instant::now();
+                }
+                match sock.recv_from(&mut buf) {
+                    Ok((len, addr)) => {
+                        let msg = buf[..len].trim_ascii();
+                        if msg == UDP_SUB_F32 {
+                            state.audio_hub.upsert_udp_sub(addr, UdpAudioEncoding::Float32);
+                        } else if msg == UDP_SUB_I16 {
+                            state.audio_hub.upsert_udp_sub(addr, UdpAudioEncoding::Int16);
+                        } else if msg == UDP_UNSUB {
+                            state.audio_hub.remove_udp_sub(&addr);
+                        }
+                    }
+                    Err(e)
+                        if e.kind() == std::io::ErrorKind::WouldBlock
+                            || e.kind() == std::io::ErrorKind::TimedOut =>
+                    {
+                        continue;
+                    }
+                    Err(_) => {
+                        if state.is_stopping() {
+                            break;
+                        }
+                    }
+                }
+            }
+        })
+        .ok();
+}
+
 pub async fn run_tcp_audio_server(state: Arc<AppState>) -> std::io::Result<()> {
     let listener = TcpListener::bind(("0.0.0.0", state.tcp_port)).await?;
     loop {
@@ -205,6 +259,10 @@ pub async fn run_periodic_broadcaster(state: Arc<AppState>) {
                     state.broadcast(&json!({
                         "type": "audio_status",
                         "audio": state.audio.status(),
+                    }));
+                    state.broadcast(&json!({
+                        "type": "mic_status",
+                        "mic": state.mic.status(),
                     }));
                 }
             }

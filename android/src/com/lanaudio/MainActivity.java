@@ -54,13 +54,17 @@ import java.util.Map;
 
 public class MainActivity extends Activity implements
         AudioStreamService.StatusListener,
-        ToolboxSyncService.SyncListener {
+        ToolboxSyncService.SyncListener,
+        MicStreamService.MicStatusListener {
 
     private static final String PREFS = "lan_audio_prefs";
     private static final String KEY_HOST = "host";
     private static final String KEY_PORT = "port";
+    private static final String KEY_UDP_AUDIO_PORT = "udp_audio_port";
+    private static final String KEY_MIC_PORT = "mic_port";
     private static final String KEY_HTTP_PORT = "http_port";
     private static final String KEY_LATENCY = "latency";
+    private static final String KEY_TRANSPORT = "transport";
     private static final String KEY_VOLUME = "volume";
     private static final String KEY_SYNC_ENABLED = "sync_enabled";
 
@@ -68,6 +72,7 @@ public class MainActivity extends Activity implements
     private static final String DISCOVER_REQ = "LAUD_DISCOVER";
     private static final int REQ_POST_NOTIF = 100;
     private static final int REQ_WRITE_STORAGE = 101;
+    private static final int REQ_RECORD_AUDIO = 102;
 
     private static final int COLOR_SUCCESS = Color.parseColor("#146C2E");
     private static final int COLOR_WARNING = Color.parseColor("#8D4E00");
@@ -94,7 +99,12 @@ public class MainActivity extends Activity implements
     private TextView speedBanner;
     private TextView volLabel;
     private SeekBar volSeek;
+    private RadioGroup transportGroup;
     private RadioGroup latencyGroup;
+    private Button micToggleBtn;
+    private TextView micStatusText;
+    private TextView micStatFormat;
+    private TextView micStatRate;
     private TextView statFormat;
     private TextView statRate;
     private SharedPreferences prefs;
@@ -131,7 +141,12 @@ public class MainActivity extends Activity implements
         speedBanner = findViewById(R.id.speedBanner);
         volLabel = findViewById(R.id.volLabel);
         volSeek = findViewById(R.id.volSeek);
+        transportGroup = findViewById(R.id.transportGroup);
         latencyGroup = findViewById(R.id.latencyGroup);
+        micToggleBtn = findViewById(R.id.micToggleBtn);
+        micStatusText = findViewById(R.id.micStatusText);
+        micStatFormat = findViewById(R.id.micStatFormat);
+        micStatRate = findViewById(R.id.micStatRate);
         statFormat = findViewById(R.id.statFormat);
         statRate = findViewById(R.id.statRate);
         Button batteryBtn = findViewById(R.id.batteryBtn);
@@ -145,6 +160,12 @@ public class MainActivity extends Activity implements
         volSeek.setProgress(savedVol);
         volLabel.setText(savedVol + "%");
         AudioStreamService.currentGain = savedVol / 100f;
+
+        int savedTransport = prefs.getInt(KEY_TRANSPORT, AudioStreamService.TRANSPORT_UDP_F32);
+        if (savedTransport == AudioStreamService.TRANSPORT_TCP_F32) transportGroup.check(R.id.transTcp);
+        else if (savedTransport == AudioStreamService.TRANSPORT_UDP_I16) transportGroup.check(R.id.transUdpI16);
+        else transportGroup.check(R.id.transUdpF32);
+        AudioStreamService.currentTransportMode = savedTransport;
 
         int savedLatency = prefs.getInt(KEY_LATENCY, 1);
         if (savedLatency == 0) latencyGroup.check(R.id.modeLow);
@@ -165,6 +186,14 @@ public class MainActivity extends Activity implements
             public void onStopTrackingTouch(SeekBar seekBar) {
                 prefs.edit().putInt(KEY_VOLUME, seekBar.getProgress()).apply();
             }
+        });
+
+        transportGroup.setOnCheckedChangeListener((group, checkedId) -> {
+            int tm = AudioStreamService.TRANSPORT_UDP_F32;
+            if (checkedId == R.id.transTcp) tm = AudioStreamService.TRANSPORT_TCP_F32;
+            else if (checkedId == R.id.transUdpI16) tm = AudioStreamService.TRANSPORT_UDP_I16;
+            prefs.edit().putInt(KEY_TRANSPORT, tm).apply();
+            AudioStreamService.currentTransportMode = tm;
         });
 
         latencyGroup.setOnCheckedChangeListener((group, checkedId) -> {
@@ -236,6 +265,14 @@ public class MainActivity extends Activity implements
             }
         });
 
+        micToggleBtn.setOnClickListener(v -> {
+            if (MicStreamService.isRunning) {
+                stopMicService();
+            } else {
+                startMicServiceWithPermission();
+            }
+        });
+
         batteryBtn.setOnClickListener(v -> openBatteryOptimizationSettings());
         keepAliveGuideBtn.setOnClickListener(v -> showKeepAliveGuideDialog());
 
@@ -302,19 +339,29 @@ public class MainActivity extends Activity implements
             } else {
                 openImageFallbackInBrowser(imageId);
             }
+        } else if (requestCode == REQ_RECORD_AUDIO) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                startMicService();
+            } else {
+                Toast.makeText(this, "需要麦克风权限才能向电脑发送语音", Toast.LENGTH_SHORT).show();
+            }
         }
     }
 
     private static class DiscoveredServer {
         final String host;
         final int tcpPort;
+        final int udpAudioPort;
+        final int micPort;
         final int httpPort;
         final String name;
         final String version;
 
-        DiscoveredServer(String host, int tcpPort, int httpPort, String name, String version) {
+        DiscoveredServer(String host, int tcpPort, int udpAudioPort, int micPort, int httpPort, String name, String version) {
             this.host = host;
             this.tcpPort = tcpPort;
+            this.udpAudioPort = udpAudioPort;
+            this.micPort = micPort;
             this.httpPort = httpPort;
             this.name = name;
             this.version = version;
@@ -377,10 +424,12 @@ public class MainActivity extends Activity implements
                             if ("LAUD".equals(json.optString("magic"))) {
                                 String ip = pkt.getAddress().getHostAddress();
                                 int tcpPort = json.optInt("tcpPort", 8081);
+                                int udpAudioPort = json.optInt("udpAudioPort", 8083);
+                                int micPort = json.optInt("micPort", 8084);
                                 int httpPort = json.optInt("httpPort", 8080);
                                 String name = json.optString("name", ip);
                                 String version = json.optString("version", "");
-                                found.put(ip + ":" + tcpPort, new DiscoveredServer(ip, tcpPort, httpPort, name, version));
+                                found.put(ip + ":" + tcpPort, new DiscoveredServer(ip, tcpPort, udpAudioPort, micPort, httpPort, name, version));
                             }
                         } catch (SocketTimeoutException ignored) {
                         } catch (Exception ignored) {
@@ -425,6 +474,8 @@ public class MainActivity extends Activity implements
         prefs.edit()
                 .putString(KEY_HOST, server.host)
                 .putString(KEY_PORT, String.valueOf(server.tcpPort))
+                .putInt(KEY_UDP_AUDIO_PORT, server.udpAudioPort)
+                .putInt(KEY_MIC_PORT, server.micPort)
                 .putString(KEY_HTTP_PORT, String.valueOf(server.httpPort))
                 .putBoolean(KEY_SYNC_ENABLED, true)
                 .apply();
@@ -801,14 +852,26 @@ public class MainActivity extends Activity implements
         if (checked == R.id.modeLow) mode = 0;
         else if (checked == R.id.modeStable) mode = 2;
 
+        int transport = AudioStreamService.TRANSPORT_UDP_F32;
+        int tChecked = transportGroup.getCheckedRadioButtonId();
+        if (tChecked == R.id.transTcp) transport = AudioStreamService.TRANSPORT_TCP_F32;
+        else if (tChecked == R.id.transUdpI16) transport = AudioStreamService.TRANSPORT_UDP_I16;
+
+        int udpAudioPort = prefs.getInt(KEY_UDP_AUDIO_PORT, 8083);
+
         saveConnectionPrefs();
-        prefs.edit().putInt(KEY_LATENCY, mode).apply();
+        prefs.edit()
+                .putInt(KEY_LATENCY, mode)
+                .putInt(KEY_TRANSPORT, transport)
+                .apply();
 
         Intent intent = new Intent(this, AudioStreamService.class);
         intent.setAction(AudioStreamService.ACTION_START);
         intent.putExtra(AudioStreamService.EXTRA_HOST, host);
         intent.putExtra(AudioStreamService.EXTRA_PORT, port);
+        intent.putExtra(AudioStreamService.EXTRA_UDP_PORT, udpAudioPort);
         intent.putExtra(AudioStreamService.EXTRA_LATENCY_MODE, mode);
+        intent.putExtra(AudioStreamService.EXTRA_TRANSPORT_MODE, transport);
         safeStartForegroundService(intent);
 
         // 点击开始收听时一并确保剪贴板同步已开启
@@ -821,6 +884,39 @@ public class MainActivity extends Activity implements
     private void stopAudioService() {
         Intent intent = new Intent(this, AudioStreamService.class);
         intent.setAction(AudioStreamService.ACTION_STOP);
+        try {
+            startService(intent);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void startMicServiceWithPermission() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_RECORD_AUDIO);
+            return;
+        }
+        startMicService();
+    }
+
+    private void startMicService() {
+        String host = resolveHost();
+        if (host.isEmpty()) {
+            Toast.makeText(this, "请先搜索或填写电脑 IP", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        saveConnectionPrefs();
+        int micPort = prefs.getInt(KEY_MIC_PORT, 8084);
+        Intent intent = new Intent(this, MicStreamService.class);
+        intent.setAction(MicStreamService.ACTION_START);
+        intent.putExtra(MicStreamService.EXTRA_HOST, host);
+        intent.putExtra(MicStreamService.EXTRA_MIC_PORT, micPort);
+        safeStartForegroundService(intent);
+    }
+
+    private void stopMicService() {
+        Intent intent = new Intent(this, MicStreamService.class);
+        intent.setAction(MicStreamService.ACTION_STOP);
         try {
             startService(intent);
         } catch (Exception ignored) {
@@ -884,11 +980,18 @@ public class MainActivity extends Activity implements
         super.onResume();
         AudioStreamService.listener = this;
         ToolboxSyncService.listener = this;
+        MicStreamService.listener = this;
         applyAudioState(
                 AudioStreamService.isRunning,
                 AudioStreamService.currentStatus,
                 AudioStreamService.currentFormat,
                 AudioStreamService.currentBitrate
+        );
+        applyMicState(
+                MicStreamService.isRunning,
+                MicStreamService.currentStatus,
+                MicStreamService.currentFormat,
+                MicStreamService.currentBitrate
         );
         applySyncState(
                 ToolboxSyncService.isRunning,
@@ -923,12 +1026,18 @@ public class MainActivity extends Activity implements
     protected void onPause() {
         if (AudioStreamService.listener == this) AudioStreamService.listener = null;
         if (ToolboxSyncService.listener == this) ToolboxSyncService.listener = null;
+        if (MicStreamService.listener == this) MicStreamService.listener = null;
         super.onPause();
     }
 
     @Override
     public void onStatusChanged(boolean running, String status, String formatInfo, String bitrateInfo) {
         runOnUiThread(() -> applyAudioState(running, status, formatInfo, bitrateInfo));
+    }
+
+    @Override
+    public void onMicStatusChanged(boolean running, String status, String formatInfo, String bitrateInfo) {
+        runOnUiThread(() -> applyMicState(running, status, formatInfo, bitrateInfo));
     }
 
     @Override
@@ -998,7 +1107,8 @@ public class MainActivity extends Activity implements
     private void applyOverallStatus() {
         boolean syncConnected = "已连接".equals(ToolboxSyncService.currentStatus);
         boolean audioConnected = "播放中".equals(AudioStreamService.currentStatus);
-        if (syncConnected || audioConnected) {
+        boolean micConnected = "推流中".equals(MicStreamService.currentStatus);
+        if (syncConnected || audioConnected || micConnected) {
             statusText.setText("已连接");
             statusText.setBackgroundResource(R.drawable.badge_success_bg);
             statusText.setTextColor(COLOR_SUCCESS);
@@ -1045,6 +1155,41 @@ public class MainActivity extends Activity implements
 
         statFormat.setText(formatInfo);
         statRate.setText(bitrateInfo);
+        applyOverallStatus();
+    }
+
+    private void applyMicState(boolean running, String status, String formatInfo, String bitrateInfo) {
+        if ("推流中".equals(status)) {
+            micStatusText.setText("推流中");
+            micStatusText.setBackgroundResource(R.drawable.badge_success_bg);
+            micStatusText.setTextColor(COLOR_SUCCESS);
+        } else if (running) {
+            micStatusText.setText(status);
+            micStatusText.setBackgroundResource(R.drawable.badge_warning_bg);
+            micStatusText.setTextColor(COLOR_WARNING);
+        } else {
+            String idleLabel = (status == null || status.isEmpty() || "已停止".equals(status)) ? "未开启" : status;
+            micStatusText.setText(idleLabel);
+            micStatusText.setBackgroundResource(R.drawable.badge_bg);
+            micStatusText.setTextColor(COLOR_NEUTRAL);
+        }
+
+        if (running) {
+            micToggleBtn.setText("停止麦克风");
+            micToggleBtn.setBackgroundResource(R.drawable.btn_stop);
+            micToggleBtn.setTextColor(Color.WHITE);
+        } else {
+            micToggleBtn.setText("开启麦克风");
+            micToggleBtn.setBackgroundResource(R.drawable.btn_tonal);
+            micToggleBtn.setTextColor(getColor(R.color.md_on_primary_container));
+        }
+
+        if (formatInfo != null && !formatInfo.equals("--")) {
+            micStatFormat.setText(formatInfo);
+        } else {
+            micStatFormat.setText("UDP " + prefs.getInt(KEY_MIC_PORT, 8084));
+        }
+        micStatRate.setText(bitrateInfo != null ? bitrateInfo : "--");
         applyOverallStatus();
     }
 

@@ -73,6 +73,9 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/clipboard/image/{id}", get(handle_clipboard_image))
         .route("/api/audio/toggle", post(handle_audio_toggle))
         .route("/api/audio/device", post(handle_audio_device))
+        .route("/api/mic", get(handle_mic_info))
+        .route("/api/mic/toggle", post(handle_mic_toggle))
+        .route("/api/mic/device", post(handle_mic_device))
         // 局域网对等电脑 (P2P) 管理与传输接口
         .route("/api/peers", get(handle_peers_list))
         .route("/api/peers/add", post(handle_peers_add))
@@ -172,6 +175,8 @@ async fn handle_info(State(state): State<Arc<AppState>>, Query(q): Query<InfoQue
         "primaryIp": primary,
         "httpPort": state.http_port,
         "tcpPort": state.tcp_port,
+        "udpAudioPort": state.udp_audio_port,
+        "micPort": state.mic_port,
         "discoverPort": state.discover_port,
         "mobileUrl": mobile_url,
         "qrSvg": qr_svg,
@@ -179,6 +184,8 @@ async fn handle_info(State(state): State<Arc<AppState>>, Query(q): Query<InfoQue
         "diskFreeBytes": disk_free,
         "audio": state.audio.status(),
         "devices": state.audio.list_devices(),
+        "mic": state.mic.status(),
+        "micDevices": state.mic.list_devices(),
     }))
     .into_response()
 }
@@ -1231,6 +1238,42 @@ async fn handle_audio_device(
     let st = state.audio.status();
     state.broadcast(&json!({ "type": "audio_status", "audio": st }));
     Json(json!({ "audio": st })).into_response()
+}
+
+async fn handle_mic_info(State(state): State<Arc<AppState>>) -> Response {
+    Json(json!({
+        "mic": state.mic.status(),
+        "devices": state.mic.list_devices(),
+    }))
+    .into_response()
+}
+
+async fn handle_mic_toggle(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<AudioToggleBody>,
+) -> Response {
+    let cur = state.mic.status();
+    let enable = body.enabled.unwrap_or(!cur.enabled);
+    if enable {
+        state.mic.start(cur.device_index);
+    } else {
+        state.mic.stop();
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(80)).await;
+    let st = state.mic.status();
+    state.broadcast(&json!({ "type": "mic_status", "mic": st }));
+    Json(json!({ "mic": st })).into_response()
+}
+
+async fn handle_mic_device(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<AudioDeviceBody>,
+) -> Response {
+    state.mic.start(body.device_index);
+    tokio::time::sleep(std::time::Duration::from_millis(80)).await;
+    let st = state.mic.status();
+    state.broadcast(&json!({ "type": "mic_status", "mic": st }));
+    Json(json!({ "mic": st })).into_response()
 }
 
 // ============================================================
@@ -2329,7 +2372,7 @@ struct UiWsQuery {
 }
 
 fn is_audio_status_event(msg: &str) -> bool {
-    msg.contains("\"type\":\"audio_status\"")
+    msg.contains("\"type\":\"audio_status\"") || msg.contains("\"type\":\"mic_status\"")
 }
 
 async fn handle_ui_ws(
@@ -2515,6 +2558,8 @@ mod tests {
     fn test_is_audio_status_event() {
         let s = serde_json::json!({ "type": "audio_status", "audio": { "running": true } }).to_string();
         assert!(is_audio_status_event(&s));
+        let m = serde_json::json!({ "type": "mic_status", "mic": { "running": true } }).to_string();
+        assert!(is_audio_status_event(&m));
         let clip = serde_json::json!({ "type": "clipboard", "item": { "text": "hi" } }).to_string();
         assert!(!is_audio_status_event(&clip));
     }

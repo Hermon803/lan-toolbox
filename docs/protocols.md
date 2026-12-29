@@ -1,4 +1,4 @@
-# 通信协议与 API 规范（v2.1.0）
+# 通信协议与 API 规范（v2.2.0）
 
 ## 1. 音频原生 TCP 协议（端口 `8081`）
 
@@ -19,6 +19,40 @@
 - 若 `payloadLen == 0`：心跳保活包（电脑静音期间每 2 秒发送一次），无后续载荷。
 - 若 `payloadLen > 0`：紧随 `payloadLen` 字节的原始交错 PCM 音频数据。
 
+## 1.5 UDP 极速音频协议（端口 `8083`，v2.2 新增）
+
+无队头阻塞，专为局域网 Wi-Fi / 游戏低延迟优化；单包 PCM 载荷严格切分 **≤ 1024 字节**（整包 ≤ 1040B，远低于 1500 MTU，避免 IP 分片）。
+
+### 客户端订阅（每 1.5 秒续约，服务端 5 秒未收到自动过期）
+- `LAUD_SUB:32F` — 订阅 32-bit Float 无损 PCM（约 3.07 Mbps @ 48kHz 2ch）
+- `LAUD_SUB:16I` — 订阅 16-bit Int 抗抖 PCM（约 1.54 Mbps @ 48kHz 2ch，带宽减半）
+- `LAUD_UNSUB` — 主动取消订阅
+
+### 音频数据包（固定 16 字节头，小端序 `<4sIIHH`）
+
+| 偏移 | 长度 | 类型 | 字段 | 说明 |
+| :--- | :--- | :--- | :--- | :--- |
+| 0 | 4 | `bytes` | `magic` | 固定 `b"LAU2"` |
+| 4 | 4 | `uint32` | `seq` | 递增包序号（客户端丢弃乱序旧包与重复包） |
+| 8 | 4 | `uint32` | `sampleRate` | 采样率（如 `48000`） |
+| 12 | 2 | `uint16` | `channels` | 声道数（`1` 或 `2`） |
+| 14 | 2 | `uint16` | `encoding` | `1` = Int16 PCM，`3` = Float32 PCM |
+
+## 1.6 手机麦克风上行 UDP 协议（端口 `8084`，v2.2 新增）
+
+### 语音数据包（固定 12 字节头，小端序 `<4sIHH`）
+
+| 偏移 | 长度 | 类型 | 字段 | 说明 |
+| :--- | :--- | :--- | :--- | :--- |
+| 0 | 4 | `bytes` | `magic` | 固定 `b"LMIC"` |
+| 4 | 4 | `uint32` | `seq` | 递增包序号（服务端丢弃乱序旧包并统计丢包） |
+| 8 | 2 | `uint16` | `sampleRate` | 采样率（优先 `48000`，回退 `16000`） |
+| 10 | 2 | `uint16` | `channels` | 声道数（默认 `1` 单声道） |
+| 12 | N | `bytes` | `payload` | 原始 `Int16` 小端 PCM 数据（48kHz 256 帧 = 512B/包） |
+
+- 停止推流控制包：`LMIC_STOP`（服务端 3 秒无包也会自动归零电平与活跃状态）。
+- 电脑端 `MicReceiverEngine` 支持线性插值重采样与单/双声道映射，自动优先选中 `CABLE Input`（VB-CABLE 虚拟声卡）。
+
 ## 2. 局域网自动发现（UDP 端口 `8082`，可通过 `--discover-port` 覆盖）
 
 - 主动探测请求（广播至 `255.255.255.255:8082` 与子网定向广播地址）：`LAUD_DISCOVER`
@@ -30,8 +64,10 @@
   "deviceId": "a1b2c3d4...",
   "name": "DESKTOP-XXXX",
   "tcpPort": 8081,
+  "udpAudioPort": 8083,
+  "micPort": 8084,
   "httpPort": 8080,
-  "version": "2.1.0"
+  "version": "2.2.0"
 }
 ```
 
@@ -51,7 +87,8 @@
 
 ### 实时通道
 - `GET /ws[?role=mobile|app|sync]` — 前端与 Android `ToolboxSyncService` 实时事件 WebSocket（文本 `"ping"` 回复 `"pong"`）。移动端/同步服务传入 `?role=mobile` 时服务端跳过 `audio_status` 高频推送以显著降低后台待机耗电。
-  - `audio_status`：`{ "type": "audio_status", "audio": { ... } }`（约每 150ms 推送）
+  - `audio_status`：`{ "type": "audio_status", "audio": { ... } }`（约每 150ms 推送；含 `udpClients`）
+  - `mic_status`（v2.2 新增）：`{ "type": "mic_status", "mic": { ... } }`（约每 150ms 推送；`?role=mobile|app|sync` 跳过以省电）
   - `clipboard`：`{ "type": "clipboard", "item": ClipboardItem }`（支持 `kind: "text" | "image"`）
   - `clipboard_cleared`：剪贴板历史已清空
   - `files_updated`：文件或文件夹列表发生变更
@@ -79,7 +116,7 @@
 - `GET /ws/audio` — 手机网页端音频流（首帧 JSON 配置 `{"type":"config","sampleRate":48000,"channels":2}`，后续 Int16 PCM 二进制）
 
 ### 系统与自更新
-- `GET /api/info[?ip=...]` — 返回版本（`"2.1.0"`）、`engine: "rust"`、`repo`、`deviceId`（v2.1 新增）、`hostname`、`ips`、`primaryIp`、`httpPort`、`tcpPort`、`discoverPort`、`mobileUrl`、`qrSvg`、`sharedDir`、`diskFreeBytes`、音频状态与设备列表
+- `GET /api/info[?ip=...]` — 返回版本（`"2.2.0"`）、`engine: "rust"`、`repo`、`deviceId`、`hostname`、`ips`、`primaryIp`、`httpPort`、`tcpPort`、`udpAudioPort`、`micPort`、`discoverPort`、`mobileUrl`、`qrSvg`、`sharedDir`、`diskFreeBytes`、音频状态与设备列表、麦克风状态与输出设备列表
 - `GET /api/update/check` — 检查 GitHub Releases 最新版本
 - `POST /api/update/apply` — 仅正式打包 `LanToolbox.exe` 可用，校验来源域名后下载并原地替换重启
 
@@ -138,9 +175,12 @@
 - `DELETE /api/files/{id}` — 删除文件或递归删除文件夹（`remove_dir_all`）
 - `POST /api/files/open-folder` — 打开电脑端 `SharedFiles/` 目录
 
-### 音频控制
+### 音频与麦克风控制
 - `POST /api/audio/toggle` — `{ "enabled": true|false }`
 - `POST /api/audio/device` — `{ "deviceIndex": 0 }`（热切换采集设备）
+- `GET /api/mic`（v2.2 新增）— `{ "mic": MicStatus, "devices": [MicOutputDeviceInfo, ...] }`
+- `POST /api/mic/toggle`（v2.2 新增）— `{ "enabled": true|false }`
+- `POST /api/mic/device`（v2.2 新增）— `{ "deviceIndex": 0 }`（热切换输出设备，推荐 `CABLE Input`）
 
 ## 4. P2P 对等电脑、配对与鉴权传输协议（v2.1 新增）
 

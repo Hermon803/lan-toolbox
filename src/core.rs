@@ -1,21 +1,23 @@
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use std::net::{Ipv4Addr, SocketAddrV4, TcpListener};
+use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, UdpSocket};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::{broadcast, mpsc};
 
 pub const DEFAULT_HTTP_PORT: u16 = 8080;
 pub const DEFAULT_TCP_PORT: u16 = 8081;
 pub const DEFAULT_DISCOVER_PORT: u16 = 8082;
+pub const DEFAULT_UDP_AUDIO_PORT: u16 = 8083;
+pub const DEFAULT_MIC_PORT: u16 = 8084;
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const GITHUB_REPO: &str = "Hermon803/lan-toolbox";
 
-pub const CHUNK_FRAMES: usize = 256;
+pub const CHUNK_FRAMES: usize = 128; // 48kHz 下约 2.67ms/帧，降低采集端延迟
 pub const MAX_WS_QUEUE: usize = 12;
-pub const MAX_TCP_QUEUE: usize = 8;
+pub const MAX_TCP_QUEUE: usize = 12; // ~32ms 有界队列，满则丢旧帧防堆积
 pub const MAX_CLIPBOARD_HISTORY: usize = 30;
 pub const MAX_CLIPBOARD_IMAGE_BYTES: usize = 20 * 1024 * 1024; // 剪贴板截图上限 20MB
 pub const MAX_CLIPBOARD_IMAGE_HISTORY: usize = 8; // 内存最多缓存 8 张截图
@@ -24,8 +26,17 @@ pub const UPLOAD_IO_BUF: usize = 1024 * 1024; // 1MB 分块异步写盘缓冲
 pub const DOWNLOAD_IO_BUF: usize = 1024 * 1024; // 1MB 流式发送缓冲
 
 pub const MAGIC: &[u8; 4] = b"LAUD";
+pub const UDP_AUDIO_MAGIC: &[u8; 4] = b"LAU2";
+pub const MIC_MAGIC: &[u8; 4] = b"LMIC";
 pub const DISCOVER_REQ: &[u8] = b"LAUD_DISCOVER";
+pub const UDP_SUB_F32: &[u8] = b"LAUD_SUB:32F";
+pub const UDP_SUB_I16: &[u8] = b"LAUD_SUB:16I";
+pub const UDP_UNSUB: &[u8] = b"LAUD_UNSUB";
+pub const MIC_STOP: &[u8] = b"LMIC_STOP";
+pub const ENC_PCM_INT16: u16 = 1;
 pub const ENC_PCM_FLOAT32: u16 = 3;
+pub const UDP_MAX_PCM_BYTES: usize = 1024; // 保证 UDP 整包 ≤ 1040B，远低于 1500 MTU 杜绝分片
+pub const UDP_SUB_TTL: Duration = Duration::from_secs(5);
 
 pub fn now_unix_secs() -> f64 {
     SystemTime::now()
@@ -308,6 +319,94 @@ pub fn is_allowed_update_url(url: &str) -> bool {
         || trimmed.starts_with("https://objects.githubusercontent.com/")
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UdpAudioEncoding {
+    Float32,
+    Int16,
+}
+
+impl UdpAudioEncoding {
+    pub fn code(self) -> u16 {
+        match self {
+            Self::Int16 => ENC_PCM_INT16,
+            Self::Float32 => ENC_PCM_FLOAT32,
+        }
+    }
+
+    pub fn bytes_per_sample(self) -> usize {
+        match self {
+            Self::Int16 => 2,
+            Self::Float32 => 4,
+        }
+    }
+}
+
+/// 将交错 PCM 载荷按采样帧边界切分为 ≤ `UDP_MAX_PCM_BYTES` 的 `LAU2` 数据报。
+/// 16 字节头（小端序）：magic(4) + seq(u32) + sampleRate(u32) + channels(u16) + encoding(u16)。
+pub fn build_udp_audio_packets(
+    seq_start: u32,
+    sample_rate: u32,
+    channels: u16,
+    encoding: UdpAudioEncoding,
+    payload: &[u8],
+) -> (Vec<Vec<u8>>, u32) {
+    let ch = channels.max(1) as usize;
+    let frame_bytes = (ch * encoding.bytes_per_sample()).max(1);
+    let max_frames = (UDP_MAX_PCM_BYTES / frame_bytes).max(1);
+    let chunk_size = max_frames * frame_bytes;
+    let enc_code = encoding.code();
+
+    let mut out = Vec::with_capacity(payload.len().div_ceil(chunk_size));
+    let mut seq = seq_start;
+    for chunk in payload.chunks(chunk_size) {
+        if chunk.is_empty() {
+            continue;
+        }
+        let mut pkt = Vec::with_capacity(16 + chunk.len());
+        pkt.extend_from_slice(UDP_AUDIO_MAGIC);
+        pkt.extend_from_slice(&seq.to_le_bytes());
+        pkt.extend_from_slice(&sample_rate.to_le_bytes());
+        pkt.extend_from_slice(&channels.max(1).to_le_bytes());
+        pkt.extend_from_slice(&enc_code.to_le_bytes());
+        pkt.extend_from_slice(chunk);
+        out.push(pkt);
+        seq = seq.wrapping_add(1);
+    }
+    (out, seq)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ParsedMicPacket<'a> {
+    pub seq: u32,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub pcm_i16_le: &'a [u8],
+}
+
+/// 解析手机麦克风上行 UDP 数据报（12 字节头：magic="LMIC" + seq(u32) + sampleRate(u16) + channels(u16)）。
+pub fn parse_mic_packet(data: &[u8]) -> Option<ParsedMicPacket<'_>> {
+    if data.len() < 12 || &data[0..4] != MIC_MAGIC {
+        return None;
+    }
+    let seq = u32::from_le_bytes([data[4], data[5], data[6], data[7]]);
+    let sample_rate = u16::from_le_bytes([data[8], data[9]]) as u32;
+    let channels = u16::from_le_bytes([data[10], data[11]]);
+    if sample_rate < 8000 || sample_rate > 48000 || !(channels == 1 || channels == 2) {
+        return None;
+    }
+    let payload = &data[12..];
+    let frame_bytes = (channels as usize) * 2;
+    if payload.is_empty() || payload.len() % frame_bytes != 0 || payload.len() > 8192 {
+        return None;
+    }
+    Some(ParsedMicPacket {
+        seq,
+        sample_rate,
+        channels,
+        pcm_i16_le: payload,
+    })
+}
+
 pub fn float32_to_int16_le(raw: &[u8]) -> Vec<u8> {
     let sample_count = raw.len() / 4;
     let mut out = Vec::with_capacity(sample_count * 2);
@@ -461,7 +560,37 @@ pub struct AudioStatus {
     pub channels: u16,
     pub peak: f32,
     pub app_clients: usize,
+    pub udp_clients: usize,
     pub web_audio_clients: usize,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MicOutputDeviceInfo {
+    pub index: usize,
+    pub name: String,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub is_default: bool,
+    pub is_virtual_cable: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MicStatus {
+    pub enabled: bool,
+    pub running: bool,
+    pub receiving: bool,
+    pub device_index: Option<usize>,
+    pub device_name: String,
+    pub is_virtual_cable: bool,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub peak: f32,
+    pub source_ip: Option<String>,
+    pub packets_received: u64,
+    pub packets_lost: u64,
     pub error: Option<String>,
 }
 
@@ -487,10 +616,21 @@ pub struct TransferHandle {
     pub bps: AtomicU64,
 }
 
+#[derive(Clone, Copy)]
+struct UdpAudioSub {
+    encoding: UdpAudioEncoding,
+    last_seen: Instant,
+}
+
 #[derive(Clone)]
 pub struct AudioClientHub {
     pub tcp_clients: Arc<RwLock<HashMap<u64, mpsc::Sender<Vec<u8>>>>>,
     pub ws_clients: Arc<RwLock<HashMap<u64, mpsc::Sender<Vec<u8>>>>>,
+    udp_subs: Arc<RwLock<HashMap<SocketAddr, UdpAudioSub>>>,
+    udp_sock: Arc<RwLock<Option<Arc<UdpSocket>>>>,
+    udp_seq_f32: Arc<AtomicU32>,
+    udp_seq_i16: Arc<AtomicU32>,
+    stream_meta: Arc<RwLock<(u32, u16)>>,
     next_id: Arc<AtomicU64>,
 }
 
@@ -499,12 +639,54 @@ impl Default for AudioClientHub {
         Self {
             tcp_clients: Arc::new(RwLock::new(HashMap::new())),
             ws_clients: Arc::new(RwLock::new(HashMap::new())),
+            udp_subs: Arc::new(RwLock::new(HashMap::new())),
+            udp_sock: Arc::new(RwLock::new(None)),
+            udp_seq_f32: Arc::new(AtomicU32::new(1)),
+            udp_seq_i16: Arc::new(AtomicU32::new(1)),
+            stream_meta: Arc::new(RwLock::new((48000, 2))),
             next_id: Arc::new(AtomicU64::new(1)),
         }
     }
 }
 
 impl AudioClientHub {
+    pub fn set_udp_socket(&self, sock: Arc<UdpSocket>) {
+        if let Ok(mut guard) = self.udp_sock.write() {
+            *guard = Some(sock);
+        }
+    }
+
+    pub fn set_stream_meta(&self, sample_rate: u32, channels: u16) {
+        if let Ok(mut guard) = self.stream_meta.write() {
+            *guard = (sample_rate, channels.max(1));
+        }
+    }
+
+    pub fn upsert_udp_sub(&self, addr: SocketAddr, encoding: UdpAudioEncoding) {
+        if let Ok(mut guard) = self.udp_subs.write() {
+            guard.insert(
+                addr,
+                UdpAudioSub {
+                    encoding,
+                    last_seen: Instant::now(),
+                },
+            );
+        }
+    }
+
+    pub fn remove_udp_sub(&self, addr: &SocketAddr) {
+        if let Ok(mut guard) = self.udp_subs.write() {
+            guard.remove(addr);
+        }
+    }
+
+    pub fn prune_expired_udp_subs(&self) {
+        let now = Instant::now();
+        if let Ok(mut guard) = self.udp_subs.write() {
+            guard.retain(|_, sub| now.duration_since(sub.last_seen) < UDP_SUB_TTL);
+        }
+    }
+
     pub fn add_tcp(&self) -> (u64, mpsc::Receiver<Vec<u8>>) {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = mpsc::channel(MAX_TCP_QUEUE);
@@ -535,17 +717,33 @@ impl AudioClientHub {
         }
     }
 
-    pub fn counts(&self) -> (usize, usize) {
+    pub fn counts(&self) -> (usize, usize, usize) {
         let t = self.tcp_clients.read().map(|m| m.len()).unwrap_or(0);
+        let u = self.udp_subs.read().map(|m| m.len()).unwrap_or(0);
         let w = self.ws_clients.read().map(|m| m.len()).unwrap_or(0);
-        (t, w)
+        (t, u, w)
     }
 
-    /// 推送原始 Float32 PCM 给 TCP 原生端，按需转 Int16 PCM 给网页 WS 端。
-    /// 有界队列满时丢弃最旧语义：直接 try_send 失败即丢弃当前帧避免堆积延迟。
+    /// 推送原始 Float32 PCM 给 TCP/UDP 原生端，按需转 Int16 PCM 给 UDP-16i 和网页 WS 端。
+    /// UDP 端直接从回调线程发送（无异步排队、MTU 安全切包、无队头阻塞）；TCP/WS 有界队列满则丢弃。
     pub fn fanout_f32(&self, raw_f32: &[u8]) {
         let has_tcp = self.tcp_clients.read().map(|m| !m.is_empty()).unwrap_or(false);
         let has_ws = self.ws_clients.read().map(|m| !m.is_empty()).unwrap_or(false);
+
+        let now = Instant::now();
+        let mut udp_f32_targets = Vec::new();
+        let mut udp_i16_targets = Vec::new();
+        if let Ok(guard) = self.udp_subs.read() {
+            for (&addr, sub) in guard.iter() {
+                if now.duration_since(sub.last_seen) < UDP_SUB_TTL {
+                    match sub.encoding {
+                        UdpAudioEncoding::Float32 => udp_f32_targets.push(addr),
+                        UdpAudioEncoding::Int16 => udp_i16_targets.push(addr),
+                    }
+                }
+            }
+        }
+
         if has_tcp {
             let pkt = raw_f32.to_vec();
             if let Ok(guard) = self.tcp_clients.read() {
@@ -554,11 +752,50 @@ impl AudioClientHub {
                 }
             }
         }
-        if has_ws {
-            let pcm16 = float32_to_int16_le(raw_f32);
-            if let Ok(guard) = self.ws_clients.read() {
-                for tx in guard.values() {
-                    let _ = tx.try_send(pcm16.clone());
+
+        let need_i16 = has_ws || !udp_i16_targets.is_empty();
+        let pcm16 = if need_i16 {
+            Some(float32_to_int16_le(raw_f32))
+        } else {
+            None
+        };
+
+        if let Some(ref i16_bytes) = pcm16
+            && has_ws
+            && let Ok(guard) = self.ws_clients.read()
+        {
+            for tx in guard.values() {
+                let _ = tx.try_send(i16_bytes.clone());
+            }
+        }
+
+        if !udp_f32_targets.is_empty() || !udp_i16_targets.is_empty() {
+            let sock_opt = self.udp_sock.read().ok().and_then(|g| g.clone());
+            if let Some(sock) = sock_opt {
+                let (sr, ch) = self.stream_meta.read().map(|g| *g).unwrap_or((48000, 2));
+                if !udp_f32_targets.is_empty() {
+                    let seq_start = self.udp_seq_f32.load(Ordering::Relaxed);
+                    let (pkts, next_seq) =
+                        build_udp_audio_packets(seq_start, sr, ch, UdpAudioEncoding::Float32, raw_f32);
+                    self.udp_seq_f32.store(next_seq, Ordering::Relaxed);
+                    for pkt in &pkts {
+                        for addr in &udp_f32_targets {
+                            let _ = sock.send_to(pkt, addr);
+                        }
+                    }
+                }
+                if !udp_i16_targets.is_empty()
+                    && let Some(ref i16_bytes) = pcm16
+                {
+                    let seq_start = self.udp_seq_i16.load(Ordering::Relaxed);
+                    let (pkts, next_seq) =
+                        build_udp_audio_packets(seq_start, sr, ch, UdpAudioEncoding::Int16, i16_bytes);
+                    self.udp_seq_i16.store(next_seq, Ordering::Relaxed);
+                    for pkt in &pkts {
+                        for addr in &udp_i16_targets {
+                            let _ = sock.send_to(pkt, addr);
+                        }
+                    }
                 }
             }
         }
@@ -685,5 +922,55 @@ mod tests {
         assert_eq!(base64_encode(b"Man"), "TWFu");
         assert_eq!(base64_encode(b"Ma"), "TWE=");
         assert_eq!(base64_encode(b"M"), "TQ==");
+    }
+
+    #[test]
+    fn test_udp_audio_packet_chunking_mtu_safe() {
+        // 256 stereo f32 frames = 2048 bytes -> should split into 2 MTU-safe datagrams (1024B payload each)
+        let raw = vec![0u8; 256 * 2 * 4];
+        let (pkts, next_seq) =
+            build_udp_audio_packets(10, 48000, 2, UdpAudioEncoding::Float32, &raw);
+        assert_eq!(pkts.len(), 2);
+        assert_eq!(next_seq, 12);
+        for (i, p) in pkts.iter().enumerate() {
+            assert_eq!(&p[0..4], UDP_AUDIO_MAGIC);
+            let seq = u32::from_le_bytes([p[4], p[5], p[6], p[7]]);
+            assert_eq!(seq, 10 + i as u32);
+            assert_eq!(u32::from_le_bytes([p[8], p[9], p[10], p[11]]), 48000);
+            assert_eq!(u16::from_le_bytes([p[12], p[13]]), 2);
+            assert_eq!(u16::from_le_bytes([p[14], p[15]]), ENC_PCM_FLOAT32);
+            assert!(p.len() <= 16 + UDP_MAX_PCM_BYTES);
+            assert_eq!((p.len() - 16) % 8, 0);
+        }
+
+        // 256 stereo i16 frames = 1024 bytes -> fits in a single datagram
+        let raw16 = vec![0u8; 256 * 2 * 2];
+        let (pkts16, next16) =
+            build_udp_audio_packets(1, 48000, 2, UdpAudioEncoding::Int16, &raw16);
+        assert_eq!(pkts16.len(), 1);
+        assert_eq!(next16, 2);
+        assert_eq!(pkts16[0].len(), 16 + 1024);
+        assert_eq!(u16::from_le_bytes([pkts16[0][14], pkts16[0][15]]), ENC_PCM_INT16);
+    }
+
+    #[test]
+    fn test_parse_mic_packet() {
+        let mut pkt = Vec::new();
+        pkt.extend_from_slice(MIC_MAGIC);
+        pkt.extend_from_slice(&42u32.to_le_bytes());
+        pkt.extend_from_slice(&48000u16.to_le_bytes());
+        pkt.extend_from_slice(&1u16.to_le_bytes());
+        pkt.extend_from_slice(&[0u8; 512]);
+        let parsed = parse_mic_packet(&pkt).expect("valid mic packet");
+        assert_eq!(parsed.seq, 42);
+        assert_eq!(parsed.sample_rate, 48000);
+        assert_eq!(parsed.channels, 1);
+        assert_eq!(parsed.pcm_i16_le.len(), 512);
+
+        // Wrong magic or unaligned payload rejected
+        assert!(parse_mic_packet(b"BAD!1234567890").is_none());
+        let mut bad = pkt.clone();
+        bad.push(0);
+        assert!(parse_mic_packet(&bad).is_none());
     }
 }

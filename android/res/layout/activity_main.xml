@@ -522,6 +522,64 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
+                android:text="传输协议（打游戏推荐 UDP）"
+                android:textColor="@color/md_on_surface_variant"
+                android:textSize="12.5sp" />
+
+            <RadioGroup
+                android:id="@+id/transportGroup"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/segmented_bg"
+                android:orientation="horizontal"
+                android:padding="3dp">
+
+                <RadioButton
+                    android:id="@+id/transUdpF32"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/segmented_item_bg"
+                    android:button="@null"
+                    android:checked="true"
+                    android:gravity="center"
+                    android:text="UDP 无损"
+                    android:textColor="@color/segmented_text"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+
+                <RadioButton
+                    android:id="@+id/transUdpI16"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/segmented_item_bg"
+                    android:button="@null"
+                    android:gravity="center"
+                    android:text="UDP 抗抖"
+                    android:textColor="@color/segmented_text"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+
+                <RadioButton
+                    android:id="@+id/transTcp"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/segmented_item_bg"
+                    android:button="@null"
+                    android:gravity="center"
+                    android:text="TCP 可靠"
+                    android:textColor="@color/segmented_text"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+            </RadioGroup>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
                 android:text="延迟缓冲档位"
                 android:textColor="@color/md_on_surface_variant"
                 android:textSize="12.5sp" />
@@ -577,6 +635,105 @@
             </RadioGroup>
         </LinearLayout>
 
+        <!-- 手机麦克风 -> 电脑卡片 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/card_bg"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="手机麦克风 → 电脑"
+                    android:textColor="@color/md_on_surface"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/micStatusText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/badge_bg"
+                    android:paddingLeft="11dp"
+                    android:paddingTop="4dp"
+                    android:paddingRight="11dp"
+                    android:paddingBottom="4dp"
+                    android:text="未开启"
+                    android:textColor="@color/md_on_surface_variant"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/micStatFormat"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/badge_bg"
+                    android:fontFeatureSettings="tnum"
+                    android:paddingLeft="9dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="9dp"
+                    android:paddingBottom="3dp"
+                    android:text="UDP 8084"
+                    android:textColor="@color/md_on_surface_variant"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/micStatRate"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="6dp"
+                    android:background="@drawable/badge_primary_bg"
+                    android:fontFeatureSettings="tnum"
+                    android:paddingLeft="9dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="9dp"
+                    android:paddingBottom="3dp"
+                    android:text="--"
+                    android:textColor="@color/md_on_primary_container"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/micToggleBtn"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/btn_tonal"
+                android:stateListAnimator="@null"
+                android:text="开启麦克风"
+                android:textAllCaps="false"
+                android:textColor="@color/md_on_primary_container"
+                android:textSize="14.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="内置通话降噪与回声消除；电脑端需在「手机麦克风输入」开启接收并选择 VB-CABLE 虚拟声卡。"
+                android:textColor="@color/md_hint"
+                android:textSize="11.5sp" />
+        </LinearLayout>
+
         <!-- 后台保活设置 -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -616,7 +773,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:gravity="center"
-            android:text="LAN 工具箱 v2.1.3 · 局域网实时同步与低延迟音频"
+            android:text="LAN 工具箱 v2.2.0 · 局域网实时同步与超低延迟音频"
             android:textColor="@color/md_hint"
             android:textSize="11sp" />
     </LinearLayout>

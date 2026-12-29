@@ -62,7 +62,7 @@ impl AudioEngine {
     }
 
     pub fn status(&self) -> AudioStatus {
-        let (app_clients, web_audio_clients) = self.hub.counts();
+        let (app_clients, udp_clients, web_audio_clients) = self.hub.counts();
         if let Ok(s) = self.shared.lock() {
             AudioStatus {
                 enabled: s.enabled,
@@ -73,6 +73,7 @@ impl AudioEngine {
                 channels: s.channels,
                 peak: (s.peak * 10000.0).round() / 10000.0,
                 app_clients,
+                udp_clients,
                 web_audio_clients,
                 error: s.error.clone(),
             }
@@ -86,6 +87,7 @@ impl AudioEngine {
                 channels: 2,
                 peak: 0.0,
                 app_clients,
+                udp_clients,
                 web_audio_clients,
                 error: Some("状态锁异常".to_string()),
             }
@@ -115,7 +117,7 @@ impl AudioEngine {
 }
 
 #[cfg(any(windows, test))]
-fn is_transient_audio_error(err: &cpal::Error) -> bool {
+pub(crate) fn is_transient_audio_error(err: &cpal::Error) -> bool {
     match err.kind() {
         cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied => true,
         _ => {
@@ -349,6 +351,7 @@ fn run_audio_worker(
             .play()
             .map_err(|e| format!("启动音频采集失败: {e}"))?;
 
+        hub.set_stream_meta(sample_rate, out_channels);
         if let Ok(mut s) = shared.lock() {
             s.device_index = Some(target_idx);
             s.device_name = info.name.clone();
