@@ -256,7 +256,7 @@ public class MicStreamService extends Service {
                         return new RecordHolder(rec, sr, frames, label);
                     }
                     rec.release();
-                } catch (RuntimeException | SecurityException e) {
+                } catch (RuntimeException e) {
                     Log.w(TAG, "AudioRecord init failed src=" + src + " sr=" + sr + ": " + e);
                     if (rec != null) {
                         try {
